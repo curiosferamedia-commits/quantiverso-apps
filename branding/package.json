@@ -1,0 +1,9 @@
+{
+  "name": "branding-v4",
+  "private": true,
+  "description": "[Br]anding v4: app estática con un servidor mínimo que hace de intermediario con la IA",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server/server.js"
+  }
+}

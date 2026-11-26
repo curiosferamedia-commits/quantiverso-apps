@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: branding-curiosfera
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    rootDir: branding
+    buildCommand: node --version
+    startCommand: node server/server.js
+    healthCheckPath: /salud
+    autoDeploy: true

@@ -39,6 +39,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce){:root{--dur:0s}}
+/* Cambio de marca o de tema: todos los colores pasan de uno a otro con suavidad (solo mientras dura el cambio) */
+html.recolor *,html.recolor *::before,html.recolor *::after{transition:color .9s ease,background-color .9s ease,border-color .9s ease,outline-color .9s ease,text-decoration-color .9s ease,fill .9s ease,stroke .9s ease,box-shadow .9s ease,caret-color .9s ease !important}
+@media (prefers-reduced-motion: reduce){html.recolor *,html.recolor *::before,html.recolor *::after{transition:none !important}}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);display:flex;flex-direction:column;overflow:hidden;transition:background var(--dur),color var(--dur)}
@@ -945,7 +948,7 @@ function applyTheme(){
   b.innerHTML = ICONS[state.theme==='light'?'sun':state.theme==='dark'?'moon':'auto'];
   b.setAttribute('aria-label', `${THEME_LABEL[state.theme]}. Cambiar a ${THEME_LABEL[THEME_NEXT[state.theme]].toLowerCase()}`);
 }
-$('#theme').onclick = ()=>{ state.theme = THEME_NEXT[state.theme]; applyTheme(); save(); toast(THEME_LABEL[state.theme]); };
+$('#theme').onclick = ()=>{ state.theme = THEME_NEXT[state.theme]; recolor(); applyTheme(); save(); toast(THEME_LABEL[state.theme]); };
 
 /* ---------- Aspecto de la marca ---------- */
 const loadedFonts = new Set();
@@ -957,7 +960,14 @@ function loadFont(f){
   l.href = 'https://fonts.googleapis.com/css2?family='+encodeURIComponent(f).replace(/%20/g,'+')+':wght@400;600;700&display=swap';
   document.head.appendChild(l);
 }
-function applyBrand(){
+let recolorT;
+function recolor(){
+  if(reduced) return;
+  const h = document.documentElement; h.classList.add('recolor');
+  clearTimeout(recolorT); recolorT = setTimeout(()=>h.classList.remove('recolor'), 1000);
+}
+function applyBrand(anim = true){
+  if(anim) recolor();
   const r = document.documentElement.style, b = state.brand;
   if(!b){ ['--p-l','--s-l','--t-l','--p-d','--s-d','--t-d','--on-l','--on-d','--display','--sans'].forEach(v=>r.removeProperty(v)); $('#logo').innerHTML='<span class="br">[Br]</span>anding'; document.title='[Br]anding'; return; }
   const [p,s,t] = b.pal;
@@ -2236,7 +2246,7 @@ function toast(msg, act, fn){
 }
 
 /* ---------- Inicio ---------- */
-applyTheme(); applyBrand(); render(); go(Math.min(state.screen, state.unlocked));
+applyTheme(); applyBrand(false); render(); go(Math.min(state.screen, state.unlocked));
 IA.estado();
 </script>
 </body>

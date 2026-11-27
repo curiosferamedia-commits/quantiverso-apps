@@ -2091,6 +2091,7 @@ async function send(text){
   state.msgs.push({ role:'ai', parts:shown, go:target, back:asking, sim });
   applyBrand();
   busy = false; setBusy(false);
+  window.quietAnim = performance.now()+80; /* el mensaje ya se ve: repintarlo no es una entrada nueva */
   render(); save(); renderSteps();
   if(!stopFlag){
     if(!asking) toast(first?'La app ya luce con tu marca':'Aspecto actualizado','Deshacer',undoBrand);
@@ -2248,6 +2249,54 @@ function toast(msg, act, fn){
 /* ---------- Inicio ---------- */
 applyTheme(); applyBrand(false); render(); go(Math.min(state.screen, state.unlocked));
 IA.estado();
+
+/* ---------- Entradas suaves (como <Transition> de Vue/React) ----------
+   Todo lo que se añade a la página, o deja de estar oculto, aparece con un fundido y,
+   si ocupa espacio en el flujo, crece desde altura 0 para no empujar lo demás de golpe.
+   Si un bloque se vuelve a pintar igual que estaba, no se anima. Respeta «reducir movimiento». */
+(function(){
+  if(reduced || !Element.prototype.animate) return;
+  const SKIP = new Set(['SCRIPT','STYLE','LINK','META','BR','TEMPLATE']);
+  const DUR = 380, EASE = 'cubic-bezier(.2,.7,.2,1)';
+  function enter(el){
+    if(!(el instanceof HTMLElement || el instanceof SVGElement) || SKIP.has(el.tagName) || !el.isConnected) return;
+    if(el.closest('[data-no-anim]')) return;
+    const cs = getComputedStyle(el);
+    if(cs.display==='none' || cs.display==='contents' || cs.display==='inline') return;
+    const flow = cs.position==='static' || cs.position==='relative' || cs.position==='sticky';
+    const r = el.getBoundingClientRect();
+    if(!r.width && !r.height) return;
+    const big = r.height > innerHeight*0.4;
+    if(flow && !big && el instanceof HTMLElement && cs.display!=='inline'){
+      el.animate([
+        { opacity:0, height:'0px', marginTop:'0px', marginBottom:'0px', paddingTop:'0px', paddingBottom:'0px', overflow:'hidden', transform:'translateY(6px)' },
+        { opacity:1, height:r.height+'px', marginTop:cs.marginTop, marginBottom:cs.marginBottom, paddingTop:cs.paddingTop, paddingBottom:cs.paddingBottom, overflow:'hidden', transform:'none' }
+      ], { duration:DUR, easing:EASE });
+    } else {
+      el.animate([{ opacity:0, transform:'translateY(8px) scale(.98)' }, { opacity:1, transform:'none' }], { duration:DUR, easing:EASE });
+    }
+  }
+  const obs = new MutationObserver(list=>{
+    const quiet = performance.now() < (window.quietAnim||0);
+    const removed = new Set(), texts = new Set(), added = [];
+    for(const m of list){
+      if(m.type==='attributes'){ if(!m.target.hidden && m.oldValue!==null) added.push(m.target); continue; }
+      m.removedNodes.forEach(n=>{ if(n.nodeType===1){ removed.add(n.outerHTML); const t = n.textContent.replace(/\s+/g,' ').trim(); if(t) texts.add(t); } });
+      m.addedNodes.forEach(n=>{ if(n.nodeType===1) added.push(n); });
+    }
+    /* Solo lo de nivel superior: si un padre ya entra animado, sus hijos van con él */
+    const set = new Set(added);
+    added.forEach(el=>{
+      const t = el.textContent.replace(/\s+/g,' ').trim();
+      if(quiet && el.closest('#thread')) return;
+      if(!removed.has(el.outerHTML) && !(t && texts.has(t))){
+        let p = el.parentElement; while(p){ if(set.has(p)) return; p = p.parentElement; }
+        enter(el);
+      }
+    });
+  });
+  requestAnimationFrame(()=>requestAnimationFrame(()=>obs.observe(document.body, { childList:true, subtree:true, attributes:true, attributeFilter:['hidden'], attributeOldValue:true })));
+})();
 </script>
 </body>
 </html>

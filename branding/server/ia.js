@@ -45,8 +45,10 @@ const PROVEEDORES = {
     async chat(sistema, mensajes) {
       const j = await pedir('/messages', {
         method: 'POST', headers: this.cabeceras(),
-        body: JSON.stringify({ model: cfg.modelo, max_tokens: 1024, system: sistema, messages: mensajes })
+        /* Respuestas de chat cortas: esfuerzo bajo para ahorrar tokens y tiempo */
+        body: JSON.stringify({ model: cfg.modelo, max_tokens: 2048, system: sistema, messages: mensajes, output_config: { effort: process.env.IA_ESFUERZO || 'low' } })
       });
+      if (j.stop_reason === 'refusal') return null;
       return (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n');
     }
   }

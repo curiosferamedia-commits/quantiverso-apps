@@ -18,9 +18,15 @@ Se abre en `http://localhost:3000`. También funciona abriendo `index.html` dire
 | `IA_MODELO` | Nombre del modelo. |
 | `IA_CLAVE` | Clave o token, si el proveedor o el túnel la piden. Opcional. |
 | `IA_TIMEOUT_MS` | Tiempo máximo de espera por respuesta (60000 por defecto). |
+| `IA_ESFUERZO` | Solo Claude: esfuerzo del modelo (`low` por defecto). |
+| `IA_LIMITE_IP` | Peticiones al chat por IP cada 10 minutos (20 por defecto). |
+| `IA_LIMITE_DIA` | Peticiones al chat en total al día (300 por defecto). Al pasarlo, vuelve a respuestas de ejemplo. |
 
 ## Modo sin IA
 Si `IA_URL` o `IA_MODELO` no están puestos, o el modelo no responde, la app sigue funcionando con sus respuestas de ejemplo. Arriba se ve **«Sin IA · respuestas de ejemplo»** y cada respuesta lleva «· ejemplo». Con modelo, la etiqueta pasa a **«IA conectada»**.
+
+## Conectar Claude (API de Anthropic)
+En Render: `IA_PROVEEDOR` = `anthropic`, `IA_MODELO` = `claude-opus-5-5` y `IA_CLAVE` = tu clave de API (se pone solo en Render, nunca en el código ni en el chat).
 
 ## Conectar el modelo local (Ollama)
 1. En el PC: `ollama pull <modelo>` y deja Ollama escuchando (puerto 11434).

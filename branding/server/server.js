@@ -8,7 +8,10 @@ const ia = require('./ia');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HTML = path.join(__dirname, '..', 'index.html');
-const MAX_BODY = 64 * 1024;
+const MARCA = path.join(__dirname, '..', 'marca');
+/* Hasta 3 imágenes de referencia (JPEG de 640 px, unos 60 KB cada una) más el texto */
+const MAX_BODY = 1536 * 1024;
+const MAX_IMG = 3, MAX_IMG_BYTES = 450 * 1024;
 
 /* Límites para que nadie gaste el modelo desde la URL pública:
    por dirección IP (IA_LIMITE_IP peticiones cada 10 min) y en total al día (IA_LIMITE_DIA). */
@@ -30,7 +33,16 @@ function permitido(req) {
 
 const SISTEMA = 'Eres el asistente de marca de la app [Br]anding. Respondes siempre en español, en 2 a 4 frases cortas, ' +
   'claras y amables, sin listas largas. Puedes usar **negrita**. La app ya ha calculado una propuesta de branding; ' +
-  'coméntala y explícala con tus palabras, sin inventar colores, letras ni nombres distintos de los que te pasan.';
+  'coméntala y explícala con tus palabras, sin inventar colores, letras ni nombres distintos de los que te pasan. ' +
+  'Si te llega una imagen de referencia, mírala: di en una frase qué transmite y cómo encaja con la propuesta.';
+
+/* Imágenes: solo data URL de JPEG, PNG o WebP, como mucho 3 y de tamaño acotado */
+function imagenes(lista) {
+  if (!Array.isArray(lista)) return [];
+  return lista.filter(u => typeof u === 'string' && u.length <= MAX_IMG_BYTES * 1.4)
+    .map(u => u.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/))
+    .filter(Boolean).slice(0, MAX_IMG).map(m => ({ tipo: m[1], datos: m[2] }));
+}
 
 function enviar(res, code, body, tipo = 'application/json; charset=utf-8') {
   res.writeHead(code, { 'Content-Type': tipo, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
@@ -61,6 +73,14 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
       return enviar(res, 200, fs.readFileSync(HTML), 'text/html; charset=utf-8');
     }
+    /* Logotipo e iconos de la app: solo archivos de la carpeta marca/ */
+    const m = req.method === 'GET' && url.pathname.match(/^\/marca\/([a-z0-9-]+\.(png|jpg|svg))$/);
+    if (m) {
+      const f = path.join(MARCA, m[1]);
+      if (!fs.existsSync(f)) return enviar(res, 404, { error: 'no encontrado' });
+      res.writeHead(200, { 'Content-Type': { png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml' }[m[2]], 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
+      return res.end(fs.readFileSync(f));
+    }
     if (req.method === 'GET' && url.pathname === '/api/ia/estado') {
       return enviar(res, 200, await ia.estado());
     }
@@ -72,7 +92,7 @@ const server = http.createServer(async (req, res) => {
       /* Sin cupo: la app sigue con sus respuestas de ejemplo */
       if (!permitido(req)) return enviar(res, 200, { activa: false, limite: true });
       const contexto = typeof body.contexto === 'string' ? '\n\nPropuesta actual de la app:\n' + body.contexto.slice(0, 4000) : '';
-      const texto = await ia.chat(SISTEMA + contexto, mensajes);
+      const texto = await ia.chat(SISTEMA + contexto, mensajes, imagenes(body.imagenes));
       return enviar(res, 200, texto ? { activa: true, texto } : { activa: false });
     }
     if (req.method === 'GET' && url.pathname === '/salud') return enviar(res, 200, { ok: true });

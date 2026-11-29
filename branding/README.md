@@ -7,7 +7,7 @@ App estática (`index.html`) con un servidor mínimo en Node (`server/`), sin de
 cd apps/branding/v4
 npm start            # o: node server/server.js  (Node 18 o superior)
 ```
-Se abre en `http://localhost:3000`. También funciona abriendo `index.html` directamente, pero entonces siempre va sin IA.
+Se abre en `http://localhost:3000`. También funciona abriendo `index.html` directamente, pero entonces siempre va sin IA. El logotipo y los iconos están en `marca/` (el servidor solo sirve esa carpeta además de la app).
 
 ## Variables de entorno (solo nombres)
 | Variable | Para qué |
@@ -35,3 +35,31 @@ En Render: `IA_PROVEEDOR` = `anthropic`, `IA_MODELO` = `claude-opus-5-5` y `IA_C
 4. Guarda: Render reinicia el servicio y la etiqueta cambia a «IA conectada».
 
 Para cambiar de proveedor solo se tocan esas variables. Toda la lógica está en `server/ia.js`; en el navegador hay una única capa, el objeto `IA` de `index.html`, que solo habla con `/api/ia/estado` y `/api/ia/chat`.
+
+## Lista de comprobación de la auditoría (repasar antes de cada fusión)
+Para que no se vuelvan a perder arreglos. Comprueba cada punto a **390 px y 1440 px, en claro y en oscuro**.
+
+**Accesibilidad (WCAG AA)**
+- [ ] Texto normal 4,5:1; texto grande, iconos, bordes de campos y foco 3:1. Los campos usan `--line-ui`.
+- [ ] El primario se oscurece solo en claro (`lightVariant`) y se aclara en oscuro (`darkVariant`). Secundario y terciario avisan si no llegan a 4,5:1 como texto.
+- [ ] Foco visible de 3 px con el color de texto; todo se puede usar con teclado.
+- [ ] Texto mínimo de 12 px, cuerpo de 16 px; objetivos táctiles de 44 px.
+- [ ] El color nunca va solo: los avisos llevan icono y texto.
+
+**Estructura y flujo**
+- [ ] Una acción primaria por pantalla: «Validar y seguir» / «Ir a …» en color de marca; «Otra propuesta» neutra. Nunca una X roja para algo que no borra.
+- [ ] Sin pantallas de «Empezar»: la explicación va plegada en «Qué es… y cómo funciona».
+- [ ] Barra de progreso y «Paso X de 11»; desde 1100 px, panel «Tu marca hasta ahora».
+- [ ] Avisos por encima de la barra de acciones, con «Deshacer».
+- [ ] Logotipo [Br]anding fijo en la cabecera (emblema + palabra), con el nombre de la marca al lado como etiqueta.
+
+**Datos del usuario**
+- [ ] Candados y ajustes a mano se conservan al escribir en el chat o en una sección (`rebase` + `keepLocked`). Solo «Otra propuesta» cambia lo no bloqueado.
+- [ ] Imágenes de referencia: cuentan aunque tengan uno o dos colores o se escriba un color; el gris del fondo no pasa a primario. Con IA conectada, el modelo recibe la imagen.
+
+**Movimiento**
+- [ ] El cambio de paleta y de modo se funde (`@property` en `--p`, `--s`, `--t`…); los bloques de cada sección entran en cascada; con «reducir movimiento», todo es instantáneo.
+- [ ] Satélites de Valores visibles siempre en pequeño (y a 14 px en la leyenda).
+
+**Sin IA**
+- [ ] La app funciona sin servidor ni modelo, con «Sin IA» en la cabecera y «· ejemplo» en cada respuesta.

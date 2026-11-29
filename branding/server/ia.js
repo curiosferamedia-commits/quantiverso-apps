@@ -31,6 +31,8 @@ const PROVEEDORES = {
   openai: {
     cabeceras: () => ({ 'Content-Type': 'application/json', ...(cfg.clave ? { Authorization: 'Bearer ' + cfg.clave } : {}) }),
     async ping() { await pedir('/models', { headers: this.cabeceras() }, 4000); },
+    /* Formato de imagen de OpenAI (también Ollama con modelos de visión) */
+    conImagenes(texto, imgs) { return [...imgs.map(i => ({ type: 'image_url', image_url: { url: `data:${i.tipo};base64,${i.datos}` } })), { type: 'text', text: texto }]; },
     async chat(sistema, mensajes) {
       const j = await pedir('/chat/completions', {
         method: 'POST', headers: this.cabeceras(),
@@ -42,6 +44,7 @@ const PROVEEDORES = {
   anthropic: {
     cabeceras: () => ({ 'Content-Type': 'application/json', 'x-api-key': cfg.clave, 'anthropic-version': '2023-06-01' }),
     async ping() { await pedir('/models', { headers: this.cabeceras() }, 4000); },
+    conImagenes(texto, imgs) { return [...imgs.map(i => ({ type: 'image', source: { type: 'base64', media_type: i.tipo, data: i.datos } })), { type: 'text', text: texto }]; },
     async chat(sistema, mensajes) {
       const j = await pedir('/messages', {
         method: 'POST', headers: this.cabeceras(),
@@ -66,10 +69,20 @@ async function estado() {
   return { activa, modelo: activa ? cfg.modelo : undefined };
 }
 
-async function chat(sistema, mensajes) {
+/* Las imágenes van en el último mensaje del usuario. Si el modelo no las admite (p. ej. un Ollama sin visión), se repite sin ellas */
+async function chat(sistema, mensajes, imgs = []) {
   if (!configurada()) return null;
+  const p = prov();
+  const conImg = imgs.length
+    ? mensajes.map((m, k) => k === mensajes.length - 1 ? { ...m, content: p.conImagenes(m.content, imgs) } : m)
+    : null;
   try {
-    const texto = await prov().chat(sistema, mensajes);
+    let texto;
+    if (conImg) {
+      try { texto = await p.chat(sistema, conImg); }
+      catch (e) { console.warn('[ia] el modelo no acepta imágenes, sigo sin ellas:', e.message); }
+    }
+    if (!texto) texto = await p.chat(sistema, mensajes);
     cache = { t: Date.now(), activa: true };
     return texto ? String(texto).trim() : null;
   } catch (e) {

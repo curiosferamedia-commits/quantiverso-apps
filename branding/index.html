@@ -671,6 +671,7 @@ body.onchat .msg.ai .text{background:var(--panel);color:var(--ink);border-radius
 body.onchat .msg.ai .text p{margin:0 0 8px}
 body.onchat .thread{padding-bottom:72px}
 body.onchat .msg.user .bubble{box-shadow:0 4px 18px #0003;background:var(--soft)}
+body.onchat .msg.note span{background:#000000b3;color:#fff;border-color:transparent}
 body.onchat .go{min-height:48px;box-shadow:0 4px 18px #0004;margin-top:8px}
 body.onchat .starter{margin-top:4px;padding:0;border:0;background:none;box-shadow:none;display:flex;flex-wrap:wrap;gap:8px}
 body.onchat .starter > b{width:100%;padding:0 4px;color:#fff;text-shadow:0 1px 3px #000c}
@@ -1396,7 +1397,7 @@ function editValues(text, b){
   }
   return changed;
 }
-async function sectionEdit(i, text){
+async function sectionEdit(i, text, inChat){
   const atts = pending; pending = []; renderPending();
   state.msgs.push({ role:'user', text, atts, sec:i });
   $('#input').value=''; grow();
@@ -1428,7 +1429,9 @@ async function sectionEdit(i, text){
   const msg = `${SCREENS[i]}: cambios aplicados`;
   state.msgs.push({ role:'note', text:msg });
   commit(b, i, msg, 'quick');
-  render();
+  /* Escrito desde el chat inicial: el diseñador contesta y deja el botón para volver a la sección */
+  if(inChat) state.msgs.push({ role:'ai', parts:[`Hecho, he ajustado **${SCREENS[i]}** con lo que me dices. Cuando quieras, vuelve a verlo.`], go:i, back:true, sim:!viaIA && !direct });
+  render(); save();
 }
 $('#next').onclick = ()=>{
   const i = state.screen, last = i>=SCREENS.length-1;
@@ -1506,7 +1509,8 @@ function iaContext(b, extra){
   } else out.push('Marca actual: ninguna, es la primera propuesta.');
   return [...out, ...extra].join('\n');
 }
-const histIA = () => state.msgs.filter(m=>m.role==='user'||m.role==='ai').map(m=>({ role:m.role==='user'?'user':'assistant', content:m.role==='user'?(m.text||'(adjunto)'):m.parts.join('\n\n') }));
+/* Cada mensaje del usuario lleva la sección desde la que escribió, para que el diseñador tenga el contexto */
+const histIA = () => state.msgs.filter(m=>m.role==='user'||m.role==='ai').map(m=>({ role:m.role==='user'?'user':'assistant', content:m.role==='user'?(m.sec?`[Escrito desde la sección «${SCREENS[m.sec]}»] `:'')+(m.text||'(adjunto)'):m.parts.join('\n\n') }));
 const OWN = { 1:['sun','values'], 2:['pal','sem'], 3:['fonts'], 4:['icons'], 5:['names','name'], 6:['logo'] };
 function rebase(old, prev, nb, only){
   if(!old) return nb;
@@ -2299,12 +2303,18 @@ async function send(text){
   text = text.trim();
   if(busy || (!text && !pending.length)) return;
   if(rec) stopRec();
+  /* Escrito desde una sección (el chat inicial se abrió al tocar el campo) */
+  if(state.screen===0 && fromSec){
+    const i = fromSec; fromSec = null;
+    if(!isQuestion(text)){ sectionEdit(i, text, true); return; }
+    state.origin = i; state.asking = true;
+  }
   if(state.screen!==0){
     if(!isQuestion(text)){ sectionEdit(state.screen, text); return; }
     state.origin = state.screen; state.asking = true; go(0);
   }
   const atts = pending; pending = []; renderPending();
-  state.msgs.push({ role:'user', text, atts });
+  state.msgs.push({ role:'user', text, atts, sec: state.asking ? state.origin : undefined });
   $('#input').value=''; grow();
   render(); save();
   busy = true; stopFlag = false; setBusy(true);
@@ -2330,8 +2340,8 @@ async function send(text){
     }
   }
   if(IA.activa && !stopFlag && !done){
-    const hist = state.msgs.filter(m=>m.role==='user'||m.role==='ai').map(m=>({ role:m.role==='user'?'user':'assistant', content:m.role==='user'?(m.text||'(adjunto)'):m.parts.join('\n\n') }));
-    const ctx = [`Sector: ${b.sector||'—'}`, `Concepto central: ${b.sun}`, `Valores: ${b.values.map(v=>v[0]).join(', ')}`, `Colores: ${b.pal.join(', ')}`, `Letras: ${b.fonts.join(' y ')}`, `Nombre: ${b.name||b.names.join(', ')}`, `Sección a la que lleva la app: ${SCREENS[target]}`, `Respuesta de ejemplo de la app: ${parts.join(' ')}`].join('\n');
+    const hist = histIA();
+    const ctx = [`Sector: ${b.sector||'—'}`, `Concepto central: ${b.sun}`, `Valores: ${b.values.map(v=>v[0]).join(', ')}`, `Colores: ${b.pal.join(', ')}`, `Letras: ${b.fonts.join(' y ')}`, `Nombre: ${b.name||b.names.join(', ')}`, ...(asking ? [`El usuario pregunta desde la sección «${SCREENS[origin]}»: responde sobre esa sección.`] : []), `Sección a la que lleva la app: ${SCREENS[target]}`, `Respuesta de ejemplo de la app: ${parts.join(' ')}`].join('\n');
     const imgs = lastImgs;
     const t = await IA.chat(hist, ctx + (imgs.length ? `\nColores sacados de la imagen adjunta: ${imgCols.join(', ')||'—'}` : ''), imgs);
     if(t){ parts = t.split(/\n{2,}/).map(x=>x.replace(/\n/g,' ').trim()).filter(Boolean); sim = false; }
@@ -2378,6 +2388,22 @@ $('#input').addEventListener('keydown', e=>{
   if(e.key==='Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover:hover)').matches){ e.preventDefault(); send($('#input').value); }
 });
 $('#input').addEventListener('input', ()=>{ grow(); clearTimeout(autoGo); });
+/* Al tocar el campo desde una sección se abre el chat inicial con el diseñador.
+   Si se sale sin escribir nada, se vuelve sola a la sección de donde venía. */
+let fromSec = null, backT = null;
+$('#input').addEventListener('focus', ()=>{
+  clearTimeout(backT);
+  if(state.screen>0 && !busy){ fromSec = state.screen; go(0); requestAnimationFrame(()=>$('#input').focus({ preventScroll:true })); }
+});
+$('#input').addEventListener('blur', e=>{
+  if(!fromSec) return;
+  if(e.relatedTarget && e.relatedTarget.closest('#form')) return; /* adjuntar, dictar o enviar */
+  clearTimeout(backT);
+  backT = setTimeout(()=>{
+    if(!fromSec || state.screen!==0 || busy || rec || $('#input').value.trim() || pending.length || !$('#attMenu').hidden || document.activeElement===$('#input')) return;
+    const t = fromSec; fromSec = null; goSoft(t);
+  }, 250);
+});
 function grow(){ const t=$('#input'); t.style.height='auto'; t.style.height=Math.min(t.scrollHeight, innerHeight*.4)+'px'; }
 $('#thread').addEventListener('click', e=>{ const g=e.target.closest('[data-go]'); if(g) goSoft(+g.dataset.go); });
 

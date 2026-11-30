@@ -34,6 +34,11 @@ En Render: `IA_PROVEEDOR` = `anthropic`, `IA_MODELO` = `claude-opus-5-5` y `IA_C
 3. En Render, pon `IA_URL` = `https://<dirección-del-túnel>/v1`, `IA_MODELO` = `<modelo>` y, si el túnel pide token, `IA_CLAVE`.
 4. Guarda: Render reinicia el servicio y la etiqueta cambia a «IA conectada».
 
+## Qué hace la IA
+- `/api/ia/marca`: con IA conectada, la marca entera (concepto, valores, colores, letras, iconos y nombres) sale de la idea del usuario y de sus imágenes. El modelo responde en JSON; el servidor lo valida (colores en hex, letras de una lista de Google Fonts, 5 valores con 3 satélites) y la app solo aplica lo que cambia, sin tocar lo bloqueado. Al escribir en una sección, solo cambia esa sección. Un documento de marca pegado en el chat manda tal cual.
+- `/api/ia/chat`: respuestas a preguntas y respaldo si la propuesta no llega bien.
+- Sin IA, la propuesta sale del diccionario de ejemplo de la app.
+
 Para cambiar de proveedor solo se tocan esas variables. Toda la lógica está en `server/ia.js`; en el navegador hay una única capa, el objeto `IA` de `index.html`, que solo habla con `/api/ia/estado` y `/api/ia/chat`.
 
 ## Lista de comprobación de la auditoría (repasar antes de cada fusión)

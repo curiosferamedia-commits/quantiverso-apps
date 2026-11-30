@@ -33,10 +33,10 @@ const PROVEEDORES = {
     async ping() { await pedir('/models', { headers: this.cabeceras() }, 4000); },
     /* Formato de imagen de OpenAI (también Ollama con modelos de visión) */
     conImagenes(texto, imgs) { return [...imgs.map(i => ({ type: 'image_url', image_url: { url: `data:${i.tipo};base64,${i.datos}` } })), { type: 'text', text: texto }]; },
-    async chat(sistema, mensajes) {
+    async chat(sistema, mensajes, json) {
       const j = await pedir('/chat/completions', {
         method: 'POST', headers: this.cabeceras(),
-        body: JSON.stringify({ model: cfg.modelo, stream: false, messages: [{ role: 'system', content: sistema }, ...mensajes] })
+        body: JSON.stringify({ model: cfg.modelo, stream: false, messages: [{ role: 'system', content: sistema }, ...mensajes], ...(json ? { response_format: { type: 'json_object' } } : {}) })
       });
       return j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
     }
@@ -70,7 +70,7 @@ async function estado() {
 }
 
 /* Las imágenes van en el último mensaje del usuario. Si el modelo no las admite (p. ej. un Ollama sin visión), se repite sin ellas */
-async function chat(sistema, mensajes, imgs = []) {
+async function chat(sistema, mensajes, imgs = [], json = false) {
   if (!configurada()) return null;
   const p = prov();
   const conImg = imgs.length
@@ -79,10 +79,10 @@ async function chat(sistema, mensajes, imgs = []) {
   try {
     let texto;
     if (conImg) {
-      try { texto = await p.chat(sistema, conImg); }
+      try { texto = await p.chat(sistema, conImg, json); }
       catch (e) { console.warn('[ia] el modelo no acepta imágenes, sigo sin ellas:', e.message); }
     }
-    if (!texto) texto = await p.chat(sistema, mensajes);
+    if (!texto) texto = await p.chat(sistema, mensajes, json);
     cache = { t: Date.now(), activa: true };
     return texto ? String(texto).trim() : null;
   } catch (e) {

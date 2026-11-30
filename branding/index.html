@@ -650,6 +650,39 @@ body.dragging .drop{display:flex}
 .c-snack button{color:#fff;font-weight:600;text-decoration:underline;min-height:36px}
 .c-crumbs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
 .c-crumbs a{color:var(--p);text-decoration:none}.c-crumbs b{color:var(--ink)}.c-crumbs .ms{font-size:20px}.c-crumbs svg{width:18px;height:18px}
+
+/* Chat inicial: el diseñador de fondo a pantalla completa y la conversación encima */
+body.onchat{background:#20262c url(marca/disenador.jpg) center 22%/cover no-repeat fixed}
+body.onchat::before{content:"";position:fixed;inset:0;background:linear-gradient(to bottom,#0000 0%,#0000 35%,#000a 100%);pointer-events:none;z-index:0}
+body.onchat > header, body.onchat > main, body.onchat > footer, body.onchat > .prog{position:relative;z-index:1}
+body.onchat header{background:color-mix(in oklab,var(--panel) 88%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+body.onchat footer::before{display:none}
+body.onchat .hello{justify-content:flex-end;max-width:720px;padding:16px 16px 8px}
+body.onchat .thread{margin-top:auto}
+body.onchat .msg.ai{align-items:flex-start}
+body.onchat .msg.ai .who{background:#000000a6;color:#fff;border-radius:999px;padding:3px 12px 3px 3px;font-family:var(--sans)}
+body.onchat .msg.ai .who .ej{color:#FFD58A}
+body.onchat .msg.ai .who i{width:28px;height:28px;background:#2a3036 url(marca/disenador-cara.jpg) center/cover}
+body.onchat .msg.ai .who i.busy{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 4px #ffffff55}}
+body.onchat .msg.ai .text{background:var(--panel);color:var(--ink);border-radius:4px 18px 18px 18px;padding:8px 13px 0;max-width:82%;font-size:15px;line-height:1.45;box-shadow:0 4px 18px #0003}
+body.onchat .msg.ai .text p{margin:0 0 8px}
+body.onchat .thread{padding-bottom:72px}
+body.onchat .msg.user .bubble{box-shadow:0 4px 18px #0003;background:var(--soft)}
+body.onchat .go{min-height:48px;box-shadow:0 4px 18px #0004;margin-top:8px}
+body.onchat .starter{margin-top:4px;padding:0;border:0;background:none;box-shadow:none;display:flex;flex-wrap:wrap;gap:8px}
+body.onchat .starter > b{width:100%;padding:0 4px;color:#fff;text-shadow:0 1px 3px #000c}
+body.onchat .starter button{width:auto;min-height:44px;padding:0 14px 0 10px;gap:8px;border-radius:999px;background:var(--panel);box-shadow:0 4px 14px #0003}
+body.onchat .starter button b{font-size:14px}
+body.onchat .starter small{display:none}
+body.onchat .starter .ms{font-size:20px}
+.hola{display:flex;flex-direction:column}
+.hola .msg{margin:0 0 10px}
+.hola .msg .who{margin-bottom:6px}
+.hola .msg:not(:first-child) .who{display:none}
+.rise{animation:rise .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(28px)}}
+@media (prefers-reduced-motion:reduce){.rise{animation:none}}
 </style>
 </head>
 <body>
@@ -666,17 +699,9 @@ body.dragging .drop{display:flex}
 <main id="main">
   <section class="view" id="vChat">
     <div class="hello" id="hello">
-      <img class="mark" src="marca/emblema.png" alt="" width="88" height="88">
-      <h1>¿Qué marca creamos hoy?</h1>
-      <p class="slogan">Del boceto a la marca</p>
-      <p class="lead">Te ayudo a crear la identidad de tu producto o empresa, paso a paso y conversando.</p>
-      <ol class="how">
-        <li><div><b>Cuéntame tu idea</b><span>Escribe, dicta o adjunta imágenes, vídeos o documentos.</span></div></li>
-        <li><div><b>Te guío sección a sección</b><span>Valores, colores, tipografía, iconos, nombre, logotipo, botones, formularios e ilustraciones. Cada una se abre cuando terminas la anterior.</span></div></li>
-        <li><div><b>Valida o pide otra</b><span>En cada sección, «Validar y seguir» la da por buena y abre la siguiente; «Otra propuesta» te enseña una distinta. Bloquea con el candado lo que quieras conservar.</span></div></li>
-        <li><div><b>Llévatelo</b><span>Al final tienes todo tu branding documentado en Markdown, para copiar o descargar.</span></div></li>
-      </ol>
-      <div class="starter" role="group" aria-labelledby="starterT">
+      <h1 class="sr">¿Qué marca creamos hoy?</h1>
+      <div class="hola" id="hola"></div>
+      <div class="starter" id="starter" role="group" aria-labelledby="starterT">
         <b id="starterT">¿Sin idea todavía? Empieza con un ejemplo</b>
         <button type="button" data-ex="mk"><span class="ms" aria-hidden="true">campaign</span><span><b>Marketing digital</b><small>Una agencia para pequeños negocios</small></span></button>
         <button type="button" data-ex="tool"><span class="ms" aria-hidden="true">build</span><span><b>Herramienta digital</b><small>Una app para organizar el día a día</small></span></button>
@@ -1099,6 +1124,7 @@ function go(i){
   $('#secbar').hidden = chat;
   $('#prog').hidden = chat; $('#prog i').style.width = (i/(SCREENS.length-1)*100)+'%'; $('#prog').setAttribute('aria-valuenow', i+1); $('#prog').setAttribute('aria-valuetext', `Paso ${i+1} de ${SCREENS.length}: ${SCREENS[i]}`);
   document.body.classList.toggle('insec', !chat);
+  document.body.classList.toggle('onchat', chat);
   $('#input').placeholder = ph();
   if(!chat){ renderSec(i); if(!reduced) $('#sec').classList.add('enter'); }
   renderSteps();
@@ -2219,9 +2245,30 @@ function render(){
   $('#thread').innerHTML = state.msgs.map(m=>{
     if(m.role==='note') return `<div class="msg note"><span>✓ ${esc(m.text)}</span></div>`;
     if(m.role==='user') return `<div class="msg user">${m.atts&&m.atts.length?`<div class="atts">${m.atts.map(a=>attHTML(a)).join('')}</div>`:''}${m.text?`<div class="bubble">${esc(m.text)}</div>`:''}</div>`;
-    return `<div class="msg ai"><div class="who"><i aria-hidden="true"></i>Asistente de marca${m.sim?'<span class="ej">· ejemplo</span>':''}</div><div class="text">${m.parts.map(p=>`<p>${md(p)}</p>`).join('')}</div>${m.go?`<button type="button" class="go" data-go="${m.go}">${m.back?'Volver a':'Ir a'} ${SCREENS[m.go]} →</button>`:''}</div>`;
+    return `<div class="msg ai"><div class="who"><i aria-hidden="true"></i>Tu diseñador${m.sim?'<span class="ej">· ejemplo</span>':''}</div><div class="text">${m.parts.map(p=>`<p>${md(p)}</p>`).join('')}</div>${m.go?`<button type="button" class="go" data-go="${m.go}">${m.go===1&&!m.back?'Definir valores':(m.back?'Volver a ':'Ir a ')+SCREENS[m.go]} →</button>`:''}</div>`;
   }).join('');
-  if(has) bottom(); else { $('#main').scrollTop = 0; requestAnimationFrame(fade); }
+  if(has) bottom(); else intro();
+}
+/* Presentación: el diseñador habla como en un chat, cada mensaje sube desde abajo */
+const HOLA = [
+  '¡Hola! Soy tu diseñador. **¿Qué marca creamos hoy?**',
+  'Cuéntame tu idea: escribe, dicta o adjunta imágenes.',
+  'Te guío paso a paso: **valores, colores, letras, iconos, nombre y logotipo**. Con el candado guardas lo que te guste.',
+  'Al final te llevas tu branding completo en Markdown.'
+];
+let introRun = 0;
+async function intro(){
+  const box = $('#hola'), st = $('#starter'), run = ++introRun;
+  box.innerHTML = ''; st.hidden = true;
+  for(let k=0; k<HOLA.length; k++){
+    if(run!==introRun || state.msgs.length) return;
+    const el = document.createElement('div'); el.className = 'msg ai rise';
+    el.innerHTML = `<div class="who"><i aria-hidden="true"></i>Tu diseñador</div><div class="text"><p>${md(HOLA[k])}</p></div>`;
+    box.appendChild(el); bottom();
+    if(!reduced) await sleep(k ? 900 : 350);
+  }
+  if(run!==introRun || state.msgs.length) return;
+  st.hidden = false; st.classList.add('rise'); bottom();
 }
 function bottom(){ const m=$('#main'); requestAnimationFrame(()=>{ m.scrollTop=m.scrollHeight; fade(); }); }
 /* Fundido sobre el redactor: se ve mientras queda contenido debajo y desaparece suave al llegar al final */
@@ -2243,7 +2290,7 @@ async function send(text){
   render(); save();
   busy = true; stopFlag = false; setBusy(true);
   const wrap = document.createElement('div'); wrap.className='msg ai';
-  wrap.innerHTML = '<div class="who"><i class="busy" aria-hidden="true"></i>Asistente de marca</div><div class="text"><div class="dots" aria-label="Pensando"><span></span><span></span><span></span></div></div>';
+  wrap.innerHTML = '<div class="who"><i class="busy" aria-hidden="true"></i>Tu diseñador</div><div class="text"><div class="dots" aria-label="Pensando"><span></span><span></span><span></span></div></div>';
   $('#thread').appendChild(wrap); bottom();
   await sleep(reduced?0:900);
   let b = rebase(state.brand, analyzeMsgs(true), analyzeMsgs(false), null);
@@ -2295,7 +2342,8 @@ async function send(text){
   render(); save(); renderSteps();
   if(!stopFlag){
     if(!asking) toast(first?'La app ya luce con tu marca':'Aspecto actualizado','Deshacer',undoBrand);
-    if(!asking) autoGo = setTimeout(()=>{ if(state.screen===0 && !$('#input').value && document.activeElement!==$('#input')) goSoft(target); }, reduced?1500:2200);
+    /* Sin salto automático: el usuario pasa con el botón («Definir valores» la primera vez) */
+    if(!asking) setTimeout(()=>{ const g=$('#thread .msg:last-child .go'); if(g && state.screen===0) g.focus({preventScroll:true}); }, 60);
   }
 }
 function undoBrand(){ state.brand = state.prevBrand; state.prevBrand = null; applyBrand(); save(); if(state.screen) renderSec(state.screen); }

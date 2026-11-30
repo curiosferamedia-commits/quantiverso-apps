@@ -99,6 +99,8 @@ header{flex:0 0 auto;display:flex;align-items:center;gap:4px;padding:6px 8px 4px
 @media (prefers-color-scheme: dark){:root[data-theme=auto] .sim{color:#F2C66D;background:#3A2F12;border-color:#6b5520}:root[data-theme=auto] .sim.on{color:#8FD9AA;background:#16331F;border-color:#2d6b43}}
 .msg.ai .who .ej{font-weight:600;color:#8a5a00;margin-left:4px}
 .grow{flex:1}
+/* Cabecera limpia: sin etiqueta de la marca ni del estado de la IA (pedido de Moli) */
+#brandTag,#iaModo{display:none!important}
 
 /* Centro */
 main{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column}
@@ -574,7 +576,7 @@ body.dragging .drop{display:flex}
 .md blockquote{margin:0 0 16px;padding:2px 0 2px 14px;border-left:3px solid var(--p);color:var(--muted)}
 .md a{color:var(--p)}
 .md code{font:13px var(--mono);background:color-mix(in srgb,var(--ink) 7%,transparent);padding:1px 5px;border-radius:5px;white-space:nowrap}
-.md code .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;box-shadow:0 0 0 1px #0002}
+.md code .dot{display:inline-block;flex:0 0 auto;width:12px;height:12px;min-width:12px;min-height:12px;aspect-ratio:1;border-radius:50%;margin-right:6px;vertical-align:-1px;box-shadow:0 0 0 1px #0003}
 .md pre{background:color-mix(in srgb,var(--ink) 6%,transparent);padding:14px;border-radius:12px;overflow:auto;margin:0 0 16px}
 .md pre code{background:none;padding:0;white-space:pre;font-size:12.5px;line-height:1.55}
 .mdt{overflow-x:auto;margin:0 0 14px}
@@ -595,7 +597,7 @@ body.dragging .drop{display:flex}
 .itabs button{width:44px;height:44px;min-width:0;padding:2px;border-radius:10px;display:grid;place-items:center;opacity:.55;border-bottom:2px solid transparent}
 .itabs button[aria-selected="true"]{opacity:1;border-bottom-color:var(--p);border-radius:10px 10px 0 0}
 .itabs svg{width:38px;height:30px}
-.c-illu{display:grid;place-items:center}.c-illu svg{width:min(100%,320px);height:auto}
+.c-illu{display:grid;place-items:center;touch-action:pan-y;user-select:none;-webkit-user-select:none}.c-illu svg{width:min(100%,320px);height:auto}
 .c-cap{margin:0;text-align:center;color:var(--muted);font-size:14px}
 .cps .cpb{min-width:0}
 .cps h3{margin:0;font:700 20px/1.25 var(--display);color:var(--ink)}
@@ -2013,7 +2015,7 @@ function brandMD(b){
 }
 /* Markdown → HTML (lo justo para este documento) */
 function mdHTML(md){
-  const inl = s => esc(s).replace(/`([^`]+)`/g, (m,c)=>/^#[0-9A-F]{6}$/i.test(c) ? `<code><i class="sw" style="background:${c}"></i>${c}</code>` : `<code>${c}</code>`)
+  const inl = s => esc(s).replace(/`([^`]+)`/g, (m,c)=>/^#[0-9A-F]{6}$/i.test(c) ? `<code><i class="dot" style="background:${c}"></i>${c}</code>` : `<code>${c}</code>`)
     .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/\[([^\]]+)\]\(([^)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
   const out = [], lines = md.split('\n'); let i = 0;
   while(i < lines.length){
@@ -2111,12 +2113,29 @@ document.addEventListener('click', e=>{
   if(e.target.closest('.c-crumbs a')) e.preventDefault();
 });
 
+/* Ilustración: deslizar sobre ella pasa al estilo siguiente o al anterior */
+let ilX = null, ilY = 0;
+document.addEventListener('touchstart', e=>{ const z = e.target.closest('#comps .c-illu'); if(!z || e.touches.length>1){ ilX = null; return; } ilX = e.touches[0].clientX; ilY = e.touches[0].clientY; }, { passive:true });
+document.addEventListener('touchend', e=>{
+  if(ilX===null) return;
+  const t = e.changedTouches[0], dx = t.clientX - ilX, dy = t.clientY - ilY; ilX = null;
+  if(Math.abs(dx) < 40 || Math.abs(dx) < 1.4*Math.abs(dy)) return;
+  stepIllu(dx < 0 ? 1 : -1);
+}, { passive:true });
+function stepIllu(d){
+  const b = clone(state.brand), k = ILLU.findIndex(x=>x[0]===illuOf(b));
+  b.illu = ILLU[(k + d + ILLU.length) % ILLU.length][0];
+  commit(b, state.screen, ILLU.find(x=>x[0]===b.illu)[1], false);
+}
+/* Flechas del teclado en las pestañas de estilo */
+document.addEventListener('keydown', e=>{ if(!e.target.closest('#comps .itabs') || !/^Arrow(Left|Right)$/.test(e.key)) return; e.preventDefault(); stepIllu(e.key==='ArrowRight' ? 1 : -1); requestAnimationFrame(()=>{ const t = $('#comps .itabs [aria-selected="true"]'); if(t) t.focus(); }); });
+
 /* ---------- Deslizar para cambiar de sección ---------- */
 let swX = null, swY = 0, swT = 0;
 const $main = $('#main');
 $main.addEventListener('touchstart', e=>{
   const t = e.touches[0];
-  if(e.touches.length>1 || t.clientX < 28 || isOpen() || e.target.closest('.pad,#wheel,input,textarea,select,.izoom,dialog,.tabs,.fams,.ftabs,.sign,.rg')){ swX = null; return; }
+  if(e.touches.length>1 || t.clientX < 28 || isOpen() || e.target.closest('.pad,#wheel,input,textarea,select,.izoom,dialog,.tabs,.fams,.ftabs,.sign,.rg,.c-illu,.itabs')){ swX = null; return; }
   swX = t.clientX; swY = t.clientY; swT = Date.now();
 }, { passive:true });
 $main.addEventListener('touchend', e=>{

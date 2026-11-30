@@ -41,6 +41,12 @@ En Render: `IA_PROVEEDOR` = `anthropic`, `IA_MODELO` = `claude-opus-5-5` y `IA_C
 
 Para cambiar de proveedor solo se tocan esas variables. Toda la lógica está en `server/ia.js`; en el navegador hay una única capa, el objeto `IA` de `index.html`, que solo habla con `/api/ia/estado` y `/api/ia/chat`.
 
+## Chat inicial
+- De fondo, a pantalla completa, la ilustración del diseñador (`marca/disenador.jpg`); su cara es el avatar de los mensajes (`marca/disenador-cara.jpg`).
+- La presentación son mensajes del diseñador que suben desde abajo, uno tras otro (sin animación si el sistema pide movimiento reducido).
+- Los textos van en burbujas opacas y la etiqueta «Tu diseñador» sobre negro al 65 %: el contraste no depende de la imagen.
+- Tras la idea del usuario no se salta solo de pantalla: aparece el botón «Definir valores», que abre Valores.
+
 ## Lista de comprobación de la auditoría (repasar antes de cada fusión)
 Para que no se vuelvan a perder arreglos. Comprueba cada punto a **390 px y 1440 px, en claro y en oscuro**.
 

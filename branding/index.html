@@ -770,6 +770,17 @@ const IA = {
       return j.texto;
     }catch(e){ this.activa = false; this.pintar(); return null; }
   },
+  /* Propuesta de marca completa pensada para la idea del usuario: { marca, texto } o null */
+  async marca(messages, contexto, imagenes){
+    if(!this.activa) return null;
+    try{
+      const ctl = new AbortController(), t = setTimeout(()=>ctl.abort(), 90000);
+      const r = await fetch('api/ia/marca', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ messages, contexto, imagenes: imagenes && imagenes.length ? imagenes : undefined }), signal:ctl.signal });
+      clearTimeout(t); if(!r.ok) throw 0;
+      const j = await r.json(); if(!j.activa){ this.activa = false; this.pintar(); return null; }
+      return j.marca ? j : null;
+    }catch(e){ return null; }
+  },
   pintar(){
     const el = document.getElementById('iaModo'); if(!el) return;
     el.classList.toggle('on', this.activa);
@@ -1357,7 +1368,7 @@ function editValues(text, b){
   }
   return changed;
 }
-function sectionEdit(i, text){
+async function sectionEdit(i, text){
   const atts = pending; pending = []; renderPending();
   state.msgs.push({ role:'user', text, atts, sec:i });
   $('#input').value=''; grow();
@@ -1372,7 +1383,16 @@ function sectionEdit(i, text){
     return;
   }
   const direct = i===1 && editValues(text, b);
-  if(!direct){
+  let viaIA = false;
+  if(!direct && IA.activa && OWN[i]){
+    /* Con IA: el cambio lo interpreta el modelo, solo para esta sección; candados y ajustes a mano se quedan */
+    busy = true; setBusy(true); render(); toast('Pensando el cambio…');
+    const imgs = (atts||[]).map(a=>a.ia).filter(Boolean).slice(0,3);
+    const r = await IA.marca(histIA(), iaContext(state.brand, [`El usuario está en la sección «${SCREENS[i]}» y pide un cambio solo de esa sección. Devuelve el resto igual.`]), imgs);
+    busy = false; setBusy(false);
+    if(r && state.brand){ b = rebase(state.brand, state.brand, fromIA(state.brand, r.marca), OWN[i]); viaIA = true; }
+  }
+  if(!direct && !viaIA){
     /* Solo cambia lo que pide el mensaje y es de esta sección; candados y ajustes a mano se quedan */
     b = rebase(state.brand, analyzeMsgs(true), analyzeMsgs(false), OWN[i] || null);
   }
@@ -1431,6 +1451,34 @@ function keepLocked(old, b){
 /* Rehacer sin perder nada: de la propuesta nueva solo se toma lo que cambia el último mensaje
    (comparando con el análisis sin él); los ajustes a mano y lo recalculado siguen como estaban, y lo bloqueado nunca cambia.
    only: campos de la sección desde la que se escribe (si es null, todos). */
+/* Propuesta de la IA → forma interna de la marca. Lo que no traiga se queda como en base. */
+function fromIA(base, m){
+  const b = clone(base);
+  if(m.sector) b.sector = m.sector;
+  if(m.personalidad) b.persona = m.personalidad;
+  if(m.concepto) b.sun = cap(m.concepto);
+  if(m.valores) b.values = m.valores.map(([n,s])=>[cap(n), s.slice(0,3)]);
+  if(m.colores){ b.pal = m.colores.slice(0,3);
+    for(let i=0;i<6 && Math.max(contrast(b.pal[0],'#fff'),contrast(b.pal[0],'#111'))<4.5;i++) b.pal[0] = tweak(b.pal[0],{dl:-.06}); }
+  if(m.letras) b.fonts = m.letras.slice(0,2);
+  if(m.iconos){ b.iconFam = m.iconos[0]; b.iconMode = m.iconos[1]; b.icons = ''; iconSpec(b); }
+  if(m.nombres) b.names = m.nombres.slice(0,4);
+  if(m.nombre) b.name = m.nombre;
+  b.found = true; b.ia = true;
+  return b;
+}
+const LOCK_TXT = k => k==='sun' ? 'concepto central' : /^v:/.test(k) ? 'valor '+k.slice(2) : /^s:/.test(k) ? 'satélite '+k.split(':').pop() : /^c\d$/.test(k) ? 'color '+ROLE_NAMES[+k[1]].toLowerCase() : k==='f0' ? 'letra display' : k==='f1' ? 'letra de texto' : k==='i0' ? 'familia de iconos' : k==='i1' ? 'modo de iconos' : /^n:/.test(k) ? 'nombre '+k.slice(2) : null;
+/* Lo que la IA necesita saber de la marca actual para cambiar solo lo pedido */
+function iaContext(b, extra){
+  const out = [];
+  if(b){ iconSpec(b);
+    out.push('Marca actual: ' + JSON.stringify({ concepto:b.sun, valores:b.values.map(v=>({ nombre:v[0], satelites:v[1] })), colores:{ primario:b.pal[0], secundario:b.pal[1], terciario:b.pal[2] }, letras:{ display:b.fonts[0], texto:b.fonts[1] }, iconos:{ familia:b.iconFam, modo:b.iconMode }, nombres:b.names, nombre:b.name||null }));
+    const lk = Object.keys(b.locks||{}).map(LOCK_TXT).filter(Boolean);
+    if(lk.length) out.push('Bloqueado por el usuario (devuélvelo igual): ' + lk.join(', '));
+  } else out.push('Marca actual: ninguna, es la primera propuesta.');
+  return [...out, ...extra].join('\n');
+}
+const histIA = () => state.msgs.filter(m=>m.role==='user'||m.role==='ai').map(m=>({ role:m.role==='user'?'user':'assistant', content:m.role==='user'?(m.text||'(adjunto)'):m.parts.join('\n\n') }));
 const OWN = { 1:['sun','values'], 2:['pal','sem'], 3:['fonts'], 4:['icons'], 5:['names','name'], 6:['logo'] };
 function rebase(old, prev, nb, only){
   if(!old) return nb;
@@ -2198,16 +2246,28 @@ async function send(text){
   wrap.innerHTML = '<div class="who"><i class="busy" aria-hidden="true"></i>Asistente de marca</div><div class="text"><div class="dots" aria-label="Pensando"><span></span><span></span><span></span></div></div>';
   $('#thread').appendChild(wrap); bottom();
   await sleep(reduced?0:900);
-  const b = rebase(state.brand, analyzeMsgs(true), analyzeMsgs(false), null);
+  let b = rebase(state.brand, analyzeMsgs(true), analyzeMsgs(false), null);
   const first = !state.brand, origin = state.origin, asking = state.asking; state.asking = false;
   /* A dónde lleva: una pregunta vuelve a su sección; si volviste atrás, al último punto; si no, a la siguiente sección sin abrir */
   const target = asking ? origin : Math.max(1, state.unlocked);
-  let parts = asking ? answer(origin) : reply(b, target, origin, first), sim = true;
-  if(IA.activa && !stopFlag){
+  let parts = asking ? answer(origin) : reply(b, target, origin, first), sim = true, done = false;
+  const lastMsg = state.msgs[state.msgs.length-1], lastImgs = (lastMsg.atts||[]).map(a=>a.ia).filter(Boolean).slice(0,3);
+  const imgCols = (lastMsg.atts||[]).flatMap(a=>a.colors||[]);
+  /* Con IA, la marca entera sale de la idea del usuario (salvo un documento de marca pegado, que manda tal cual) */
+  if(IA.activa && !stopFlag && !asking && !b.brief){
+    const r = await IA.marca(histIA(), iaContext(state.brand, imgCols.length ? [`Colores sacados de la imagen adjunta: ${imgCols.join(', ')}`] : []), lastImgs);
+    if(r && !stopFlag){
+      const nb = fromIA(b, r.marca);
+      b = state.brand ? rebase(state.brand, state.brand, nb, null) : nb;
+      parts = r.texto ? r.texto.split(/\n{2,}/).map(x=>x.replace(/\n/g,' ').trim()).filter(Boolean) : reply(b, target, origin, first);
+      sim = false; done = true;
+    }
+  }
+  if(IA.activa && !stopFlag && !done){
     const hist = state.msgs.filter(m=>m.role==='user'||m.role==='ai').map(m=>({ role:m.role==='user'?'user':'assistant', content:m.role==='user'?(m.text||'(adjunto)'):m.parts.join('\n\n') }));
     const ctx = [`Sector: ${b.sector||'—'}`, `Concepto central: ${b.sun}`, `Valores: ${b.values.map(v=>v[0]).join(', ')}`, `Colores: ${b.pal.join(', ')}`, `Letras: ${b.fonts.join(' y ')}`, `Nombre: ${b.name||b.names.join(', ')}`, `Sección a la que lleva la app: ${SCREENS[target]}`, `Respuesta de ejemplo de la app: ${parts.join(' ')}`].join('\n');
-    const last = state.msgs[state.msgs.length-1], imgs = (last.atts||[]).map(a=>a.ia).filter(Boolean).slice(0,3);
-    const t = await IA.chat(hist, ctx + (imgs.length ? `\nColores sacados de la imagen adjunta: ${(last.atts||[]).flatMap(a=>a.colors||[]).join(', ')||'—'}` : ''), imgs);
+    const imgs = lastImgs;
+    const t = await IA.chat(hist, ctx + (imgs.length ? `\nColores sacados de la imagen adjunta: ${imgCols.join(', ')||'—'}` : ''), imgs);
     if(t){ parts = t.split(/\n{2,}/).map(x=>x.replace(/\n/g,' ').trim()).filter(Boolean); sim = false; }
   }
   const box = wrap.querySelector('.text'); box.innerHTML='';

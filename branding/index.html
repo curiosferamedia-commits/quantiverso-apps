@@ -99,6 +99,8 @@ header{flex:0 0 auto;display:flex;align-items:center;gap:4px;padding:6px 8px 4px
 @media (prefers-color-scheme: dark){:root[data-theme=auto] .sim{color:#F2C66D;background:#3A2F12;border-color:#6b5520}:root[data-theme=auto] .sim.on{color:#8FD9AA;background:#16331F;border-color:#2d6b43}}
 .msg.ai .who .ej{font-weight:600;color:#8a5a00;margin-left:4px}
 .grow{flex:1}
+/* Cabecera limpia: sin etiqueta de la marca ni del estado de la IA (pedido de Moli) */
+#brandTag,#iaModo{display:none!important}
 
 /* Centro */
 main{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column}
@@ -574,7 +576,7 @@ body.dragging .drop{display:flex}
 .md blockquote{margin:0 0 16px;padding:2px 0 2px 14px;border-left:3px solid var(--p);color:var(--muted)}
 .md a{color:var(--p)}
 .md code{font:13px var(--mono);background:color-mix(in srgb,var(--ink) 7%,transparent);padding:1px 5px;border-radius:5px;white-space:nowrap}
-.md code .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;box-shadow:0 0 0 1px #0002}
+.md code .dot{display:inline-block;flex:0 0 auto;width:12px;height:12px;min-width:12px;min-height:12px;aspect-ratio:1;border-radius:50%;margin-right:6px;vertical-align:-1px;box-shadow:0 0 0 1px #0003}
 .md pre{background:color-mix(in srgb,var(--ink) 6%,transparent);padding:14px;border-radius:12px;overflow:auto;margin:0 0 16px}
 .md pre code{background:none;padding:0;white-space:pre;font-size:12.5px;line-height:1.55}
 .mdt{overflow-x:auto;margin:0 0 14px}
@@ -595,7 +597,7 @@ body.dragging .drop{display:flex}
 .itabs button{width:44px;height:44px;min-width:0;padding:2px;border-radius:10px;display:grid;place-items:center;opacity:.55;border-bottom:2px solid transparent}
 .itabs button[aria-selected="true"]{opacity:1;border-bottom-color:var(--p);border-radius:10px 10px 0 0}
 .itabs svg{width:38px;height:30px}
-.c-illu{display:grid;place-items:center}.c-illu svg{width:min(100%,320px);height:auto}
+.c-illu{display:grid;place-items:center;touch-action:pan-y;user-select:none;-webkit-user-select:none}.c-illu svg{width:min(100%,320px);height:auto}
 .c-cap{margin:0;text-align:center;color:var(--muted);font-size:14px}
 .cps .cpb{min-width:0}
 .cps h3{margin:0;font:700 20px/1.25 var(--display);color:var(--ink)}
@@ -669,6 +671,7 @@ body.onchat .msg.ai .text{background:var(--panel);color:var(--ink);border-radius
 body.onchat .msg.ai .text p{margin:0 0 8px}
 body.onchat .thread{padding-bottom:72px}
 body.onchat .msg.user .bubble{box-shadow:0 4px 18px #0003;background:var(--soft)}
+body.onchat .msg.note span{background:#000000b3;color:#fff;border-color:transparent}
 body.onchat .go{min-height:48px;box-shadow:0 4px 18px #0004;margin-top:8px}
 body.onchat .starter{margin-top:4px;padding:0;border:0;background:none;box-shadow:none;display:flex;flex-wrap:wrap;gap:8px}
 body.onchat .starter > b{width:100%;padding:0 4px;color:#fff;text-shadow:0 1px 3px #000c}
@@ -1394,7 +1397,7 @@ function editValues(text, b){
   }
   return changed;
 }
-async function sectionEdit(i, text){
+async function sectionEdit(i, text, inChat){
   const atts = pending; pending = []; renderPending();
   state.msgs.push({ role:'user', text, atts, sec:i });
   $('#input').value=''; grow();
@@ -1426,7 +1429,9 @@ async function sectionEdit(i, text){
   const msg = `${SCREENS[i]}: cambios aplicados`;
   state.msgs.push({ role:'note', text:msg });
   commit(b, i, msg, 'quick');
-  render();
+  /* Escrito desde el chat inicial: el diseñador contesta y deja el botón para volver a la sección */
+  if(inChat) state.msgs.push({ role:'ai', parts:[`Hecho, he ajustado **${SCREENS[i]}** con lo que me dices. Cuando quieras, vuelve a verlo.`], go:i, back:true, sim:!viaIA && !direct });
+  render(); save();
 }
 $('#next').onclick = ()=>{
   const i = state.screen, last = i>=SCREENS.length-1;
@@ -1504,7 +1509,8 @@ function iaContext(b, extra){
   } else out.push('Marca actual: ninguna, es la primera propuesta.');
   return [...out, ...extra].join('\n');
 }
-const histIA = () => state.msgs.filter(m=>m.role==='user'||m.role==='ai').map(m=>({ role:m.role==='user'?'user':'assistant', content:m.role==='user'?(m.text||'(adjunto)'):m.parts.join('\n\n') }));
+/* Cada mensaje del usuario lleva la sección desde la que escribió, para que el diseñador tenga el contexto */
+const histIA = () => state.msgs.filter(m=>m.role==='user'||m.role==='ai').map(m=>({ role:m.role==='user'?'user':'assistant', content:m.role==='user'?(m.sec?`[Escrito desde la sección «${SCREENS[m.sec]}»] `:'')+(m.text||'(adjunto)'):m.parts.join('\n\n') }));
 const OWN = { 1:['sun','values'], 2:['pal','sem'], 3:['fonts'], 4:['icons'], 5:['names','name'], 6:['logo'] };
 function rebase(old, prev, nb, only){
   if(!old) return nb;
@@ -2013,7 +2019,7 @@ function brandMD(b){
 }
 /* Markdown → HTML (lo justo para este documento) */
 function mdHTML(md){
-  const inl = s => esc(s).replace(/`([^`]+)`/g, (m,c)=>/^#[0-9A-F]{6}$/i.test(c) ? `<code><i class="sw" style="background:${c}"></i>${c}</code>` : `<code>${c}</code>`)
+  const inl = s => esc(s).replace(/`([^`]+)`/g, (m,c)=>/^#[0-9A-F]{6}$/i.test(c) ? `<code><i class="dot" style="background:${c}"></i>${c}</code>` : `<code>${c}</code>`)
     .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/\[([^\]]+)\]\(([^)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
   const out = [], lines = md.split('\n'); let i = 0;
   while(i < lines.length){
@@ -2111,12 +2117,29 @@ document.addEventListener('click', e=>{
   if(e.target.closest('.c-crumbs a')) e.preventDefault();
 });
 
+/* Ilustración: deslizar sobre ella pasa al estilo siguiente o al anterior */
+let ilX = null, ilY = 0;
+document.addEventListener('touchstart', e=>{ const z = e.target.closest('#comps .c-illu'); if(!z || e.touches.length>1){ ilX = null; return; } ilX = e.touches[0].clientX; ilY = e.touches[0].clientY; }, { passive:true });
+document.addEventListener('touchend', e=>{
+  if(ilX===null) return;
+  const t = e.changedTouches[0], dx = t.clientX - ilX, dy = t.clientY - ilY; ilX = null;
+  if(Math.abs(dx) < 40 || Math.abs(dx) < 1.4*Math.abs(dy)) return;
+  stepIllu(dx < 0 ? 1 : -1);
+}, { passive:true });
+function stepIllu(d){
+  const b = clone(state.brand), k = ILLU.findIndex(x=>x[0]===illuOf(b));
+  b.illu = ILLU[(k + d + ILLU.length) % ILLU.length][0];
+  commit(b, state.screen, ILLU.find(x=>x[0]===b.illu)[1], false);
+}
+/* Flechas del teclado en las pestañas de estilo */
+document.addEventListener('keydown', e=>{ if(!e.target.closest('#comps .itabs') || !/^Arrow(Left|Right)$/.test(e.key)) return; e.preventDefault(); stepIllu(e.key==='ArrowRight' ? 1 : -1); requestAnimationFrame(()=>{ const t = $('#comps .itabs [aria-selected="true"]'); if(t) t.focus(); }); });
+
 /* ---------- Deslizar para cambiar de sección ---------- */
 let swX = null, swY = 0, swT = 0;
 const $main = $('#main');
 $main.addEventListener('touchstart', e=>{
   const t = e.touches[0];
-  if(e.touches.length>1 || t.clientX < 28 || isOpen() || e.target.closest('.pad,#wheel,input,textarea,select,.izoom,dialog,.tabs,.fams,.ftabs,.sign,.rg')){ swX = null; return; }
+  if(e.touches.length>1 || t.clientX < 28 || isOpen() || e.target.closest('.pad,#wheel,input,textarea,select,.izoom,dialog,.tabs,.fams,.ftabs,.sign,.rg,.c-illu,.itabs')){ swX = null; return; }
   swX = t.clientX; swY = t.clientY; swT = Date.now();
 }, { passive:true });
 $main.addEventListener('touchend', e=>{
@@ -2280,12 +2303,18 @@ async function send(text){
   text = text.trim();
   if(busy || (!text && !pending.length)) return;
   if(rec) stopRec();
+  /* Escrito desde una sección (el chat inicial se abrió al tocar el campo) */
+  if(state.screen===0 && fromSec){
+    const i = fromSec; fromSec = null;
+    if(!isQuestion(text)){ sectionEdit(i, text, true); return; }
+    state.origin = i; state.asking = true;
+  }
   if(state.screen!==0){
     if(!isQuestion(text)){ sectionEdit(state.screen, text); return; }
     state.origin = state.screen; state.asking = true; go(0);
   }
   const atts = pending; pending = []; renderPending();
-  state.msgs.push({ role:'user', text, atts });
+  state.msgs.push({ role:'user', text, atts, sec: state.asking ? state.origin : undefined });
   $('#input').value=''; grow();
   render(); save();
   busy = true; stopFlag = false; setBusy(true);
@@ -2311,8 +2340,8 @@ async function send(text){
     }
   }
   if(IA.activa && !stopFlag && !done){
-    const hist = state.msgs.filter(m=>m.role==='user'||m.role==='ai').map(m=>({ role:m.role==='user'?'user':'assistant', content:m.role==='user'?(m.text||'(adjunto)'):m.parts.join('\n\n') }));
-    const ctx = [`Sector: ${b.sector||'—'}`, `Concepto central: ${b.sun}`, `Valores: ${b.values.map(v=>v[0]).join(', ')}`, `Colores: ${b.pal.join(', ')}`, `Letras: ${b.fonts.join(' y ')}`, `Nombre: ${b.name||b.names.join(', ')}`, `Sección a la que lleva la app: ${SCREENS[target]}`, `Respuesta de ejemplo de la app: ${parts.join(' ')}`].join('\n');
+    const hist = histIA();
+    const ctx = [`Sector: ${b.sector||'—'}`, `Concepto central: ${b.sun}`, `Valores: ${b.values.map(v=>v[0]).join(', ')}`, `Colores: ${b.pal.join(', ')}`, `Letras: ${b.fonts.join(' y ')}`, `Nombre: ${b.name||b.names.join(', ')}`, ...(asking ? [`El usuario pregunta desde la sección «${SCREENS[origin]}»: responde sobre esa sección.`] : []), `Sección a la que lleva la app: ${SCREENS[target]}`, `Respuesta de ejemplo de la app: ${parts.join(' ')}`].join('\n');
     const imgs = lastImgs;
     const t = await IA.chat(hist, ctx + (imgs.length ? `\nColores sacados de la imagen adjunta: ${imgCols.join(', ')||'—'}` : ''), imgs);
     if(t){ parts = t.split(/\n{2,}/).map(x=>x.replace(/\n/g,' ').trim()).filter(Boolean); sim = false; }
@@ -2359,6 +2388,22 @@ $('#input').addEventListener('keydown', e=>{
   if(e.key==='Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover:hover)').matches){ e.preventDefault(); send($('#input').value); }
 });
 $('#input').addEventListener('input', ()=>{ grow(); clearTimeout(autoGo); });
+/* Al tocar el campo desde una sección se abre el chat inicial con el diseñador.
+   Si se sale sin escribir nada, se vuelve sola a la sección de donde venía. */
+let fromSec = null, backT = null;
+$('#input').addEventListener('focus', ()=>{
+  clearTimeout(backT);
+  if(state.screen>0 && !busy){ fromSec = state.screen; go(0); requestAnimationFrame(()=>$('#input').focus({ preventScroll:true })); }
+});
+$('#input').addEventListener('blur', e=>{
+  if(!fromSec) return;
+  if(e.relatedTarget && e.relatedTarget.closest('#form')) return; /* adjuntar, dictar o enviar */
+  clearTimeout(backT);
+  backT = setTimeout(()=>{
+    if(!fromSec || state.screen!==0 || busy || rec || $('#input').value.trim() || pending.length || !$('#attMenu').hidden || document.activeElement===$('#input')) return;
+    const t = fromSec; fromSec = null; goSoft(t);
+  }, 250);
+});
 function grow(){ const t=$('#input'); t.style.height='auto'; t.style.height=Math.min(t.scrollHeight, innerHeight*.4)+'px'; }
 $('#thread').addEventListener('click', e=>{ const g=e.target.closest('[data-go]'); if(g) goSoft(+g.dataset.go); });
 

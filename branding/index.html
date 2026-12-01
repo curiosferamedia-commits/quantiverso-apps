@@ -84,7 +84,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid 
 /* Arriba */
 header{flex:0 0 auto;display:flex;align-items:center;gap:4px;padding:6px 8px 4px;padding-top:max(6px,env(safe-area-inset-top))}
 .logo{display:inline-flex;align-items:center;gap:6px;font:700 19px "Outfit",system-ui,sans-serif;letter-spacing:-.01em;color:var(--logo-an);white-space:nowrap;margin-left:2px;flex:0 0 auto}
-.logo img{width:30px;height:30px;border-radius:8px;display:block}
+.logo img{width:34px;height:34px;border-radius:9px;display:block}
 .brandtag{font:600 14px var(--sans);color:var(--ink);background:var(--soft);border-radius:999px;padding:3px 10px;margin-left:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:40vw}
 /* Progreso: barra fina bajo la cabecera */
 .prog{flex:0 0 auto;height:4px;background:var(--line);margin:0 12px;border-radius:2px;overflow:hidden}
@@ -597,7 +597,7 @@ body.dragging .drop{display:flex}
 .itabs button{width:44px;height:44px;min-width:0;padding:2px;border-radius:10px;display:grid;place-items:center;opacity:.55;border-bottom:2px solid transparent}
 .itabs button[aria-selected="true"]{opacity:1;border-bottom-color:var(--p);border-radius:10px 10px 0 0}
 .itabs svg{width:38px;height:30px}
-.c-illu{display:grid;place-items:center;touch-action:pan-y;user-select:none;-webkit-user-select:none}.c-illu svg{width:min(100%,320px);height:auto}
+.c-illu{display:grid;place-items:center;touch-action:pan-y;user-select:none;-webkit-user-select:none;overflow:hidden}.c-illu > *{grid-area:1/1}.c-illu svg{width:min(100%,320px);height:auto}
 .c-cap{margin:0;text-align:center;color:var(--muted);font-size:14px}
 .cps .cpb{min-width:0}
 .cps h3{margin:0;font:700 20px/1.25 var(--display);color:var(--ink)}
@@ -686,12 +686,61 @@ body.onchat .starter .ms{font-size:20px}
 .rise{animation:rise .45s cubic-bezier(.2,.8,.2,1) both}
 @keyframes rise{from{opacity:0;transform:translateY(28px)}}
 @media (prefers-reduced-motion:reduce){.rise{animation:none}}
+
+/* Pantalla de carga: logotipo completo; al terminar, el icono vuela al header y el nombre se desvanece */
+.loader{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.loader .ld-mark{width:120px;height:120px;border-radius:30px;display:block;will-change:transform}
+.loader .ld-name{font:700 40px "Outfit",system-ui,sans-serif;letter-spacing:-.01em;color:var(--logo-an)}
+.loader .ld-name .br{color:var(--logo-br)}
+.loader .ld-bar{width:120px;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.loader .ld-bar i{display:block;height:100%;width:40%;border-radius:2px;background:var(--logo-br);animation:ldbar 1.1s ease-in-out infinite}
+@keyframes ldbar{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+.loader.out{background:transparent;pointer-events:none;transition:background .45s ease}
+.loader.out .ld-name,.loader.out .ld-bar{opacity:0;transform:translateY(8px);transition:opacity .35s ease,transform .35s ease}
+body.loading header .logo img{visibility:hidden}
+@media (prefers-reduced-motion:reduce){.loader .ld-bar i{animation:none;width:100%}}
+
+/* Botón del PDF en el Final */
+.pdfbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;margin:4px 0 14px;border-radius:14px;background:var(--p);color:var(--on-p);font-weight:700;font-size:16px}
+.pdfbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#pdf{display:none}
+@media print{
+  @page{size:A4;margin:14mm}
+  html,body{height:auto!important;overflow:visible!important;display:block!important;background:#fff!important}
+  body::before{display:none!important}
+  body > *:not(#pdf){display:none!important}
+  #pdf{display:block!important;color:#1B252B;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #pdf .pg{break-after:page;page-break-after:always}
+  #pdf .pg:last-child{break-after:auto}
+  #pdf .pt{font:700 26px var(--display);color:var(--p);margin:0 0 18px;padding-bottom:8px;border-bottom:2px solid var(--p)}
+  #pdf .cover{height:265mm;display:flex;flex-direction:column;justify-content:space-between;padding:20mm 4mm 0;break-after:page}
+  #pdf .cv-logo{flex:1;display:grid;place-items:center}
+  #pdf .cv-foot{border-top:3px solid var(--p);padding-top:14px}
+  #pdf .cv-foot b{display:block;font:700 24px var(--display);color:var(--ink)}
+  #pdf .cv-foot p{margin:8px 0 10px;font-size:15px;line-height:1.5;color:#3d464c;max-width:40em}
+  #pdf .cv-foot small{color:#69737a;font-size:12px}
+  #pdf .pcols{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  #pdf .pcol i{display:block;height:70px;border-radius:14px;box-shadow:inset 0 0 0 1px #0002}
+  #pdf .pcol.big i{height:110px}
+  #pdf .pcol b{display:block;margin-top:6px;font-size:14px}#pdf .pcol small{font:12px var(--mono);color:#69737a}
+  #pdf .ptk{font:600 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:#69737a;margin:0 0 6px}
+  #pdf section section,#pdf .fms > div,#pdf .lp,#pdf .cps > section{break-inside:avoid;page-break-inside:avoid}
+  #pdf .fms{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  #pdf .md{max-width:none}
+  #pdf *{animation:none!important;transition:none!important}
+  #pdf .logos{display:grid;grid-template-columns:1fr;gap:16px}
+}
 </style>
 </head>
-<body>
+<body class="loading">
+<div class="loader" id="loader" role="status" aria-label="Cargando [Br]anding">
+  <img class="ld-mark" id="ldMark" src="marca/emblema.png" alt="" width="120" height="120">
+  <span class="ld-name" id="ldName" aria-hidden="true"><span class="br">[Br]</span>anding</span>
+  <span class="ld-bar" aria-hidden="true"><i></i></span>
+</div>
 <header>
   <button class="icon" id="menu" aria-label="Abrir secciones" aria-controls="drawer" aria-expanded="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
-  <span class="logo" id="logo" aria-label="[Br]anding"><img src="marca/emblema-64.png" alt="" width="30" height="30"><span aria-hidden="true"><span class="br">[Br]</span>anding</span></span>
+  <span class="logo" id="logo" role="img" aria-label="[Br]anding"><img src="marca/emblema-64.png" alt="" width="34" height="34"></span>
   <span class="brandtag" id="brandTag" hidden></span>
   <span class="sim" id="iaModo" role="status" title="Sin IA conectada: las respuestas son de ejemplo" aria-label="Sin IA: las respuestas son de ejemplo">Sin IA</span>
   <span class="grow"></span>
@@ -1050,7 +1099,9 @@ function answer(i){
 
 /* ---------- Estado ---------- */
 const DEF = { msgs:[], brand:null, prevBrand:null, theme:'light', unlocked:0, screen:0, origin:null, started:{}, v10:1, v11:1 };
-let state = Object.assign({}, DEF, store.get('br4b') || {});
+/* Siempre se empieza de cero: no se guarda la marca en el navegador (pedido de Moli, 01/12). Solo se recuerda el tema claro/oscuro. */
+try{ localStorage.removeItem('br4b'); }catch(e){}
+let state = Object.assign({}, DEF, { theme: store.get('br4t') || DEF.theme });
 state.started = state.started || {};
 if(!state.v10){ /* 26/11: nueva sección Botones (índice 7) */
   if(state.unlocked>=7) state.unlocked++; if(state.screen>=7) state.screen++; if(state.origin>=7) state.origin++;
@@ -1060,7 +1111,7 @@ if(!state.v11){ /* 26/11: nueva sección Ilustraciones (índice 9) */
   const st = {}; Object.keys(state.started).forEach(k=>{ st[+k>=9 ? +k+1 : k] = state.started[k]; }); state.started = st; state.v11 = 1; }
 let pending = [];
 let busy = false, stopFlag = false, autoGo = null;
-function save(){ store.set('br4b', { ...state, msgs:state.msgs.map(m=>({...m, atts:m.atts&&m.atts.map(a=>({...a, ia:undefined, thumb:a.thumb&&a.thumb.length<60000?a.thumb:null}))})) }); }
+function save(){ store.set('br4t', state.theme); }
 
 /* ---------- Tema ---------- */
 const ICONS = {
@@ -1208,7 +1259,7 @@ function secContent(i, b, anim){
     drawComps(anim); return;
   }
   if(i===10){
-    $('#sec').innerHTML = `<div class="k">Paso 11 de ${SCREENS.length}</div><h1>Final</h1><p class="lead">Tu branding completo, documentado en Markdown. Cópialo o descárgalo.</p><div id="final"></div>`;
+    $('#sec').innerHTML = `<div class="k">Paso 11 de ${SCREENS.length}</div><h1>Final</h1><p class="lead">Tu branding completo. Descárgalo en PDF, con portada y todos los ejemplos, o cópialo en Markdown.</p><div id="final"></div>`;
     drawFinal(anim); return;
   }
   if(i===8){
@@ -1372,7 +1423,7 @@ $('#editForm').addEventListener('submit', e=>{
 });
 $('#editDel').onclick = ()=>{ const b = clone(state.brand); b.values.splice(+editing,1); focus = null; commit(b, 1, 'Valor quitado', false); $('#edit').close(); };
 const clone = o => o===undefined ? undefined : JSON.parse(JSON.stringify(o));
-const cap = w => w ? w.charAt(0).toUpperCase()+w.slice(1) : w;
+const cap = w => w ? w.charAt(0).toUpperCase()+w.slice(1) : w; window.capW = cap;
 function commit(b, i, msg, anim){
   state.prevBrand = state.brand; state.brand = b; applyBrand(); save();
   vt(()=>renderSec(i, anim)); toast(msg, 'Deshacer', ()=>{ state.brand = state.prevBrand; applyBrand(); save(); vt(()=>renderSec(i, false)); });
@@ -2040,12 +2091,49 @@ const fileName = b => { const s = norm(nameOf(b)).replace(/[\[\]]/g,'').replace(
 function drawFinal(anim){
   const b = state.brand; useMS(b); const md = brandMD(b);
   $('#final').innerHTML = `<div class="mdbar"><span>${esc(fileName(b))}</span><button type="button" class="icon" id="mdCopy" aria-label="Copiar Markdown"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button><button type="button" class="icon" id="mdDown" aria-label="Descargar .md"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button></div>
+    <button type="button" class="pdfbtn" id="pdfDown"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 13h6M9 17h4"/></svg><span>Descargar PDF con todo</span></button>
     <article class="md" style="${anim?'animation:in .5s ease':''}">${mdHTML(md)}</article>`;
+  $('#pdfDown').onclick = ()=>printPDF(b);
   $('#mdCopy').onclick = async ()=>{ try{ await navigator.clipboard.writeText(md); }catch(e){ const t = document.createElement('textarea'); t.value = md; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); } toast('Markdown copiado'); };
   $('#mdDown').onclick = async ()=>{
     const dl = window.claude && window.claude.use ? await Promise.race([window.claude.use('downloads'), sleep(1500).then(()=>null)]).catch(()=>null) : null;
     if(dl){ try{ await dl.save({ filename:fileName(b), data:new Blob([md], { type:'text/markdown;charset=utf-8' }) }); toast('Descargado'); }catch(e){ if(e && e.code!=='declined') toast('No se pudo descargar'); } return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([md], { type:'text/markdown;charset=utf-8' })); a.download = fileName(b); document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500); toast('Descargado'); };
+}
+
+/* PDF: portada, branding en texto y páginas con los ejemplos reales (colores, letras, logotipos, botones, campos, formularios, ilustraciones y componentes).
+   Se monta en #pdf y se imprime; en el móvil, «Guardar como PDF». */
+function pdfHTML(b){
+  const name = esc(nameOf(b)), L = logoSpec(b), sem = b.sem || SEM;
+  const idea = ((state.msgs.find(m=>m.role==='user' && m.text)||{}).text || '').replace(/\s+/g,' ').trim();
+  const desc = esc(idea.length > 220 ? idea.slice(0,217).replace(/\s+\S*$/,'') + '…' : idea) || `${esc(cap(b.sector||'Marca'))} con ${esc(b.sun.toLowerCase())} como concepto central.`;
+  const page = (t, body) => `<section class="pg"><h2 class="pt">${t}</h2>${body}</section>`;
+  const roles = [['Primario',b.pal[0]],['Secundario',b.pal[1]],['Terciario',b.pal[2]],['Success',sem.success],['Error',sem.error],['Warning',sem.warning],['Info',sem.info]];
+  const D = `font-family:'${b.fonts[0]}',serif`, T = `font-family:'${b.fonts[1]}',sans-serif`;
+  return `<section class="pg cover">
+      <div class="cv-logo"><span class="lv">${markHTML(L.v,b,150)}${wordmark(b,56)}</span></div>
+      <div class="cv-foot"><b>Branding de ${name}</b><p>${desc}</p><small>Hecho con [Br]anding · ${new Date().toLocaleDateString('es-ES',{ day:'numeric', month:'long', year:'numeric' })}</small></div>
+    </section>
+    <section class="pg doc"><article class="md">${mdHTML(brandMD(b))}</article></section>
+    ${page('Colores', `<div class="pcols">${roles.map(([n,c],k)=>`<div class="pcol${k<3?' big':''}"><i style="background:${c}"></i><b>${n}</b><small>${c.toUpperCase()}</small></div>`).join('')}</div>`)}
+    ${page('Tipografía', `<p class="ptk">Display · ${esc(b.fonts[0])}</p><p style="${D};font-size:44px;line-height:1.1;margin:0 0 18px;font-weight:700">${name}</p><p style="${D};font-size:28px;line-height:1.2;margin:0 0 24px">${esc(b.sun)}: ${esc(b.values.slice(0,3).map(v=>v[0].toLowerCase()).join(', '))}</p><p class="ptk">Texto · ${esc(b.fonts[1])}</p><p style="${T};font-size:16px;line-height:1.6;max-width:36em">${desc}</p>`)}
+    ${page('Logotipo', logosHTML(b))}
+    ${page('Botones y campos de entrada', `<div class="ty uil">${UI.map(d=>`<section><div class="gh"><b>${d.t}</b></div><div class="uc">${ctlHTML(b,d,uiPos(b,d))}</div></section>`).join('')}</div>`)}
+    ${page('Formularios', `<div class="fms">${FORMS.map((f,j)=>`<div>${formHTML(b,f,j)}</div>`).join('')}</div>`)}
+    ${page('Ilustraciones y componentes', compsHTML(b))}`;
+}
+function printPDF(b){
+  let box = $('#pdf'); if(!box){ box = document.createElement('div'); box.id = 'pdf'; box.setAttribute('aria-hidden','true'); document.body.appendChild(box); }
+  useMS(b); b.fonts.forEach(loadFont);
+  box.innerHTML = pdfHTML(b);
+  box.querySelectorAll('.lk,.itabs,.ftabs').forEach(x=>x.remove());
+  box.querySelectorAll('input,select,textarea,button').forEach(x=>{ x.tabIndex = -1; });
+  const title = document.title, th = document.documentElement.dataset.theme; document.title = fileName(b).replace(/\.md$/,'');
+  document.documentElement.dataset.theme = 'light'; /* el PDF siempre en claro */
+  const done = ()=>{ document.title = title; document.documentElement.dataset.theme = th; box.innerHTML = ''; removeEventListener('afterprint', done); };
+  addEventListener('afterprint', done);
+  toast('Elige «Guardar como PDF» para descargarlo');
+  Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), sleep(2500)]).then(()=>setTimeout(()=>print(), 300));
 }
 
 /* Ejemplos para empezar desde el chat vacío */
@@ -2111,7 +2199,7 @@ function drawComps(anim){
 document.addEventListener('click', e=>{
   if(!e.target.closest('#comps')) return;
   const il = e.target.closest('[data-illu]');
-  if(il){ const b = clone(state.brand); b.illu = il.dataset.illu; return commit(b, state.screen, ILLU.find(x=>x[0]===b.illu)[1], false); }
+  if(il){ const k = ILLU.findIndex(x=>x[0]===illuOf(state.brand)), n = ILLU.findIndex(x=>x[0]===il.dataset.illu); return setIllu(il.dataset.illu, n>=k ? 1 : -1); }
   const tb = e.target.closest('[data-ctab]'); if(tb){ tb.parentNode.querySelectorAll('[data-ctab]').forEach(x=>x.setAttribute('aria-selected', x===tb)); return; }
   const ch = e.target.closest('[data-cchip]'); if(ch){ ch.setAttribute('aria-pressed', ch.getAttribute('aria-pressed')!=='true'); return; }
   if(e.target.closest('.c-crumbs a')) e.preventDefault();
@@ -2127,9 +2215,33 @@ document.addEventListener('touchend', e=>{
   stepIllu(dx < 0 ? 1 : -1);
 }, { passive:true });
 function stepIllu(d){
-  const b = clone(state.brand), k = ILLU.findIndex(x=>x[0]===illuOf(b));
-  b.illu = ILLU[(k + d + ILLU.length) % ILLU.length][0];
-  commit(b, state.screen, ILLU.find(x=>x[0]===b.illu)[1], false);
+  const k = ILLU.findIndex(x=>x[0]===illuOf(state.brand));
+  setIllu(ILLU[(k + d + ILLU.length) % ILLU.length][0], d);
+}
+/* Cambia el estilo sin repintar el panel: las pestañas quedan quietas y solo la ilustración se desliza (d = 1 hacia la izquierda, -1 hacia la derecha) */
+function setIllu(key, d, undo){
+  if(!state.brand || key===illuOf(state.brand)) return;
+  const b = clone(state.brand); b.illu = key;
+  if(!undo) state.prevBrand = state.brand;
+  state.brand = b; save();
+  const root = $('#comps'); if(!root) return;
+  root.querySelectorAll('[data-illu]').forEach(t=>t.setAttribute('aria-selected', t.dataset.illu===key));
+  const cap = root.querySelector('.c-cap'); if(cap) cap.textContent = window.capW(ILLU_TXT[key]);
+  root.querySelectorAll('.c-ei').forEach(x=>x.innerHTML = illu(b,key,'empty'));
+  root.querySelectorAll('.c-media').forEach(x=>x.innerHTML = illu(b,key,'scene'));
+  const box = root.querySelector('.c-illu'), old = box && box.firstElementChild;
+  if(box){
+    const tmp = document.createElement('div'); tmp.innerHTML = illu(b,key,'empty'); const nu = tmp.firstElementChild;
+    if(reduced || !old || !old.animate){ box.replaceChildren(nu); }
+    else {
+      box.querySelectorAll('.il-old').forEach(x=>x.remove());
+      old.classList.add('il-old'); box.appendChild(nu);
+      const o = { duration:320, easing:'cubic-bezier(.3,.7,.2,1)' };
+      old.animate([{ transform:'translateX(0)', opacity:1 }, { transform:`translateX(${-d*60}%)`, opacity:0 }], o).onfinish = ()=>old.remove();
+      nu.animate([{ transform:`translateX(${d*60}%)`, opacity:0 }, { transform:'translateX(0)', opacity:1 }], o);
+    }
+  }
+  if(!undo){ const prev = illuOf(state.prevBrand); toast(ILLU.find(x=>x[0]===key)[1], 'Deshacer', ()=>setIllu(prev, -d, true)); }
 }
 /* Flechas del teclado en las pestañas de estilo */
 document.addEventListener('keydown', e=>{ if(!e.target.closest('#comps .itabs') || !/^Arrow(Left|Right)$/.test(e.key)) return; e.preventDefault(); stepIllu(e.key==='ArrowRight' ? 1 : -1); requestAnimationFrame(()=>{ const t = $('#comps .itabs [aria-selected="true"]'); if(t) t.focus(); }); });
@@ -2283,6 +2395,7 @@ let introRun = 0;
 async function intro(){
   const box = $('#hola'), st = $('#starter'), run = ++introRun;
   box.innerHTML = ''; st.hidden = true;
+  if(typeof loaderDone!=='undefined') await loaderDone;
   for(let k=0; k<HOLA.length; k++){
     if(run!==introRun || state.msgs.length) return;
     const el = document.createElement('div'); el.className = 'msg ai rise';
@@ -2575,6 +2688,25 @@ function toast(msg, act, fn){
 }
 
 /* ---------- Inicio ---------- */
+/* Carga: cuando la página y las letras están listas, el icono se encoge y vuela al header */
+const loaderDone = new Promise(res=>{
+  const t0 = performance.now(), ld = $('#loader');
+  const ready = Promise.all([
+    new Promise(r=> document.readyState==='complete' ? r() : addEventListener('load', r, { once:true })),
+    (document.fonts && document.fonts.ready) || Promise.resolve()
+  ]);
+  const fin = () => { ld.remove(); document.body.classList.remove('loading'); res(); };
+  Promise.race([ready, sleep(6000)]).then(async ()=>{
+    await sleep(Math.max(0, (reduced?300:1100) - (performance.now()-t0)));
+    const mark = $('#ldMark'), dest = $('#logo img');
+    ld.classList.add('out');
+    if(reduced || !mark.animate || !dest){ setTimeout(fin, 350); return; }
+    const a = mark.getBoundingClientRect(), d = dest.getBoundingClientRect();
+    const dx = (d.left + d.width/2) - (a.left + a.width/2), dy = (d.top + d.height/2) - (a.top + a.height/2), k = d.width / a.width;
+    const anim = mark.animate([{ transform:'none', borderRadius:'30px' }, { transform:`translate(${dx}px,${dy}px) scale(${k})`, borderRadius:`${9/k}px` }], { duration:650, easing:'cubic-bezier(.65,0,.25,1)', fill:'forwards' });
+    anim.onfinish = fin;
+  });
+});
 applyTheme(); applyBrand(false); render(); go(Math.min(state.screen, state.unlocked));
 IA.estado();
 

@@ -499,6 +499,11 @@ body.dragging .drop{display:flex}
 .cpick{width:44px;height:44px;border-radius:50%;overflow:hidden;position:relative;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
 .cpick input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
 .fms{display:grid;gap:22px;margin-top:6px}
+.fimg{margin:10px 0 18px;max-width:440px}
+.fimg-in{border:1px solid var(--line);border-radius:18px;background:var(--panel);padding:4px;box-shadow:0 6px 22px #0000001a;pointer-events:none;user-select:none}
+.fimg-in .fm{margin:0;box-shadow:none;border:0}
+.fimg-in .lk{display:none}
+.fimg figcaption{margin-top:6px;font:12px var(--mono);color:var(--muted)}
 .fm{border:1px solid var(--line);border-radius:20px;padding:20px;background:var(--panel);display:grid;gap:16px;box-shadow:0 4px 18px #0000000d;min-width:0}
 .fm header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .fm h2{margin:0;font:700 22px/1.2 var(--display);color:var(--ink)}
@@ -724,6 +729,8 @@ body.loading header .logo img{visibility:hidden}
   #pdf .pcol.big i{height:110px}
   #pdf .pcol b{display:block;margin-top:6px;font-size:14px}#pdf .pcol small{font:12px var(--mono);color:#69737a}
   #pdf .ptk{font:600 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:#69737a;margin:0 0 6px}
+  #pdf .fimg{break-inside:avoid;page-break-inside:avoid;max-width:380px}
+  #pdf h2,#pdf h3{break-after:avoid;page-break-after:avoid}
   #pdf section section,#pdf .fms > div,#pdf .lp,#pdf .cps > section{break-inside:avoid;page-break-inside:avoid}
   #pdf .fms{display:grid;grid-template-columns:1fr 1fr;gap:16px}
   #pdf .md{max-width:none}
@@ -2060,7 +2067,7 @@ function brandMD(b){
   add('## 7. Botones e interacción', '', '| Elemento | Icono |', '| --- | --- |', ...UI.filter(posList).map(d=>`| ${d.t} | ${POS_TXT[uiPos(b,d)]} |`), '',
     `- Botón principal: fondo primario, texto \`${onColor(b.pal[0]).toUpperCase()}\`, 48 px de alto. Secundario: borde primario. De texto: solo color primario.`,
     '- Campos: etiqueta encima, 48 px de alto, borde suave y foco con el color primario.', '- Casillas, opciones, interruptor y deslizador en color primario.', '');
-  add('## 8. Formularios', '', ...FORMS.flatMap(f=>{ const s = formStyle(b,f.k); return [`### ${f.t}`, '', `- Campos: ${f.rows.flat().filter(Array.isArray).length ? f.rows.map(r=>Array.isArray(r[0]) ? r.map(x=>x[1]).join(' + ') : r[1]).join(', ') : ''}${f.tail ? `, ${f.tail[1].toLowerCase()}` : ''}`, `- Botón: «${f.btn}», ${s.full ? 'a todo el ancho' : 'alineado a la izquierda'}. Esquinas de ${s.r} px.`, '']; }),
+  add('## 8. Formularios', '', ...FORMS.flatMap(f=>{ const s = formStyle(b,f.k); return [`### ${f.t}`, '', `- Campos: ${f.rows.map(r=>Array.isArray(r[0]) ? r.map(x=>x[1]).join(' + ') : r[1]).join(', ')}${f.tail ? `, ${f.tail[1].toLowerCase()}` : ''}`, `- Botón: «${f.btn}», ${s.full ? 'a todo el ancho' : 'alineado a la izquierda'}. Esquinas de ${s.r} px.`, '']; }),
     ...((b.extra||[]).length ? ['### Campos a medida', '', ...b.extra.map(k=>`- ${extraT(k)}`), ''] : []));
   add('## 9. Ilustraciones y componentes', '', `- **Estilo de ilustración:** ${ILLU_TXT[illuOf(b)]}, con primario, secundario y terciario.`, `- **Componentes:** ${COMP_LIST.join(', ')}.`, '- Todos usan los colores, la letra, los iconos y las esquinas de la marca.', '');
   add('## 10. Tokens CSS', '', '```css', ':root {', `  --color-primary: ${b.pal[0]};`, `  --color-secondary: ${b.pal[1]};`, `  --color-tertiary: ${b.pal[2]};`, ...SEM_KEYS.map(s=>`  --color-${s}: ${sem[s]};`), `  --on-primary: ${onColor(b.pal[0])};`,
@@ -2087,12 +2094,17 @@ function mdHTML(md){
   }
   return out.join('');
 }
+/* Formularios como imagen dentro del apartado 8 del documento (Final y PDF) */
+function withFormImages(html, b){
+  FORMS.forEach((f,j)=>{ html = html.replace(`<h3>${f.t}</h3>`, `<h3>${f.t}</h3><figure class="fimg" aria-label="Ejemplo: formulario ${esc(f.t)}"><div class="fimg-in" inert aria-hidden="true">${formHTML(b,f,j)}</div><figcaption>Ejemplo · ${f.t}</figcaption></figure>`); });
+  return html;
+}
 const fileName = b => { const s = norm(nameOf(b)).replace(/[\[\]]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'marca'; return s + (/branding$/.test(s) ? '' : '-branding') + '.md'; };
 function drawFinal(anim){
   const b = state.brand; useMS(b); const md = brandMD(b);
   $('#final').innerHTML = `<div class="mdbar"><span>${esc(fileName(b))}</span><button type="button" class="icon" id="mdCopy" aria-label="Copiar Markdown"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button><button type="button" class="icon" id="mdDown" aria-label="Descargar .md"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button></div>
     <button type="button" class="pdfbtn" id="pdfDown"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 13h6M9 17h4"/></svg><span>Descargar PDF con todo</span></button>
-    <article class="md" style="${anim?'animation:in .5s ease':''}">${mdHTML(md)}</article>`;
+    <article class="md" style="${anim?'animation:in .5s ease':''}">${withFormImages(mdHTML(md), b)}</article>`;
   $('#pdfDown').onclick = ()=>printPDF(b);
   $('#mdCopy').onclick = async ()=>{ try{ await navigator.clipboard.writeText(md); }catch(e){ const t = document.createElement('textarea'); t.value = md; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); } toast('Markdown copiado'); };
   $('#mdDown').onclick = async ()=>{
@@ -2114,12 +2126,11 @@ function pdfHTML(b){
       <div class="cv-logo"><span class="lv">${markHTML(L.v,b,150)}${wordmark(b,56)}</span></div>
       <div class="cv-foot"><b>Branding de ${name}</b><p>${desc}</p><small>Hecho con [Br]anding · ${new Date().toLocaleDateString('es-ES',{ day:'numeric', month:'long', year:'numeric' })}</small></div>
     </section>
-    <section class="pg doc"><article class="md">${mdHTML(brandMD(b))}</article></section>
+    <section class="pg doc"><article class="md">${withFormImages(mdHTML(brandMD(b)), b)}</article></section>
     ${page('Colores', `<div class="pcols">${roles.map(([n,c],k)=>`<div class="pcol${k<3?' big':''}"><i style="background:${c}"></i><b>${n}</b><small>${c.toUpperCase()}</small></div>`).join('')}</div>`)}
     ${page('Tipografía', `<p class="ptk">Display · ${esc(b.fonts[0])}</p><p style="${D};font-size:44px;line-height:1.1;margin:0 0 18px;font-weight:700">${name}</p><p style="${D};font-size:28px;line-height:1.2;margin:0 0 24px">${esc(b.sun)}: ${esc(b.values.slice(0,3).map(v=>v[0].toLowerCase()).join(', '))}</p><p class="ptk">Texto · ${esc(b.fonts[1])}</p><p style="${T};font-size:16px;line-height:1.6;max-width:36em">${desc}</p>`)}
     ${page('Logotipo', logosHTML(b))}
     ${page('Botones y campos de entrada', `<div class="ty uil">${UI.map(d=>`<section><div class="gh"><b>${d.t}</b></div><div class="uc">${ctlHTML(b,d,uiPos(b,d))}</div></section>`).join('')}</div>`)}
-    ${page('Formularios', `<div class="fms">${FORMS.map((f,j)=>`<div>${formHTML(b,f,j)}</div>`).join('')}</div>`)}
     ${page('Ilustraciones y componentes', compsHTML(b))}`;
 }
 function printPDF(b){

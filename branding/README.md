@@ -47,6 +47,11 @@ Para cambiar de proveedor solo se tocan esas variables. Toda la lógica está en
 - Los textos van en burbujas opacas y la etiqueta «Tu diseñador» sobre negro al 65 %: el contraste no depende de la imagen.
 - Tras la idea del usuario no se salta solo de pantalla: aparece el botón «Definir valores», que abre Valores.
 
+## Carga, datos y PDF
+- Pantalla de carga con el logotipo completo; al terminar, el icono se encoge y vuela al header (solo icono) y el nombre se desvanece.
+- No se guarda la marca en el navegador: cada vez que se entra se empieza de cero. Solo se recuerda el tema claro/oscuro (`br4t`).
+- En Final, «Descargar PDF con todo» abre la impresión («Guardar como PDF»): portada con logotipo, nombre y descripción, el branding en texto y páginas con colores, letras, logotipos, botones y campos, formularios, ilustraciones y componentes. Siempre en tema claro.
+
 ## Lista de comprobación de la auditoría (repasar antes de cada fusión)
 Para que no se vuelvan a perder arreglos. Comprueba cada punto a **390 px y 1440 px, en claro y en oscuro**.
 

@@ -309,10 +309,13 @@ window.QAUTH=(()=>{
  const URL_SB='https://depkqnjhubnennrydoqq.supabase.co',CLAVE='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRlcGtxbmpodWJuZW5ucnlkb3FxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzODE1ODcsImV4cCI6MjExMTk1NzU4N30.zyra3_jNoIPOMnzb5IZWILXIy4o5APKUbzE0HpHivEw';
  const memoria={};const almacen={getItem:k=>memoria[k]??null,setItem:(k,v)=>{memoria[k]=v},removeItem:k=>{delete memoria[k]}};
  const sb=window.supabase?window.supabase.createClient(URL_SB,CLAVE,{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false,flowType:'implicit',storage:almacen}}):null;
- // Google vuelve con #access_token=...: se recoge antes de que el enrutador de la app lea el hash
- let vuelta=null;const h=new URLSearchParams(location.hash.slice(1));
- if(h.get('access_token')){vuelta={access_token:h.get('access_token'),refresh_token:h.get('refresh_token')};history.replaceState(null,'',location.pathname+location.search+'#universo')}
- else if(h.get('error')){vuelta={error:h.get('error_description')||h.get('error')};history.replaceState(null,'',location.pathname+location.search+'#entrar')}
+ // Google vuelve con #access_token=... (o con ?error=/#error=): se recoge antes de que el enrutador lea el hash.
+ // ?ir= lleva la pantalla a la que volver. Sin almacenamiento del navegador: todo va en la URL.
+ let vuelta=null;const h=new URLSearchParams(location.hash.slice(1)),q=new URLSearchParams(location.search);
+ const destino=(q.get('ir')||'').replace(/[^a-z0-9\/_-]/gi,'')||null;
+ const limpia=r=>{q.delete('ir');q.delete('error');q.delete('error_code');q.delete('error_description');const qs=q.toString();history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+'#'+r)};
+ if(h.get('access_token')){vuelta={access_token:h.get('access_token'),refresh_token:h.get('refresh_token')};limpia('entrar')}
+ else if(h.get('error')||q.get('error')){vuelta={error:h.get('error_description')||q.get('error_description')||h.get('error')||q.get('error')};limpia('entrar')}
  const sesion=vuelta&&!vuelta.error&&sb?sb.auth.setSession(vuelta).then(async({data,error})=>{
    if(error||!data.user)return null;
    const {data:p}=await sb.from('perfiles').select('nombre,foto_url').eq('id',data.user.id).maybeSingle();
@@ -320,8 +323,8 @@ window.QAUTH=(()=>{
    return {email:data.user.email,nombre:(p&&p.nombre)||m.full_name||m.name||data.user.email.split('@')[0],foto:(p&&p.foto_url)||m.avatar_url||null};
  }):Promise.resolve(null);
  return {
-  sb,sesion,error:vuelta&&vuelta.error,
-  google(){if(!sb)return false;sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});return true},
+  sb,sesion,error:vuelta&&vuelta.error,vuelve:!!vuelta,destino,
+  google(ir){if(!sb)return false;sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname+(ir?'?ir='+encodeURIComponent(ir):''),queryParams:{prompt:'select_account'}}});return true},
   salir(){if(sb)sb.auth.signOut({scope:'local'}).catch(()=>{})}
  };
 })();
@@ -352,7 +355,8 @@ const pById=s=>PARTICULAS.find(p=>p.s===s), sById=id=>SISTEMAS.find(x=>x.id===id
 const USERS=[{email:'ana@ejemplo.com',pass:'Estrella2026',google:false,nombre:'Ana',foto:null,dosfa:false,metricas:false,onb:true,paso:5,consent:{}}];
 let S={user:null,pending:null,flash:null,uniSys:null,deleting:null};
 // sin localStorage: cada vez que se abre el prototipo empieza desde la carga (decisión de Moli, 2026-12-03)
-const skipIntro=false;
+// al volver de Google no se repite la carga: la persona ya la vio antes de salir
+const skipIntro=!!(window.QAUTH&&QAUTH.vuelve);
 
 /* ---------- utilidades ---------- */
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -762,7 +766,7 @@ function vEntrar(){
 }
 // Con Google, la elección de cuenta la hace Google en su propia ventana (no es una pantalla de Quantiverso).
 // En el prototipo se simula que Google devuelve la cuenta de ejemplo de Nora.
-function conGoogle(){if(window.QAUTH&&QAUTH.google())return;const g=GOOGLE[1];let u=USERS.find(x=>x.email===g.email);
+function conGoogle(){if(window.QAUTH&&QAUTH.google(S.pending?'dentro/'+S.pending:S.next))return;const g=GOOGLE[1];let u=USERS.find(x=>x.email===g.email);
  if(u)u.google=true;else u=nuevoUsuario({email:g.email,google:true,nombre:g.nombre});entrarCon(u)}
 function vRegistro(){
  const R=S.reg||(S.reg={paso:1,email:'',acepta:false}),atras=()=>{R.paso--;render()};
@@ -946,10 +950,11 @@ function render(){setTimeout(altoPie);
  view.focus({preventScroll:true});
 }
 window.addEventListener('hashchange',render);render();
-// Vuelta de Google: cuando Supabase confirma la sesión, se entra con esa persona
-if(window.QAUTH){QAUTH.sesion.then(d=>{if(!d)return;let u=USERS.find(x=>x.email===d.email);
- if(u){u.google=true;u.foto=u.foto||d.foto}else u=nuevoUsuario({email:d.email,google:true,nombre:d.nombre,foto:d.foto});
- S.user=u;if(introDone)entrarCon(u)});
- if(QAUTH.error)S.flash={t:'No se pudo entrar con Google. Inténtalo de nuevo.',err:true}}
+// Vuelta de Google: cuando Supabase confirma la sesión, se entra con esa persona y se va a donde iba
+if(window.QAUTH&&QAUTH.vuelve){const fallo=()=>{S.flash={t:'No se pudo entrar con Google. Inténtalo de nuevo.',err:true};render()};
+ if(QAUTH.error)fallo();
+ else QAUTH.sesion.then(d=>{if(!d)return fallo();let u=USERS.find(x=>x.email===d.email);
+  if(u){u.google=true;u.foto=u.foto||d.foto}else u=nuevoUsuario({email:d.email,google:true,nombre:d.nombre,foto:d.foto});
+  if(QAUTH.destino)S.next=QAUTH.destino;entrarCon(u)},fallo)}
 }
 </script>

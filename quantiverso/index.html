@@ -447,7 +447,14 @@ function vIntro(){
  const orden=[];   // tareas en el orden en que terminan: cada una llena su parte de la Q
  tareas.forEach(t=>{t.estado=0;conTope(Promise.resolve(t.p)).then(()=>{t.estado=1;orden.push(t)},()=>{t.estado=-1;orden.push(t)})});
  // las partículas de la parte de una tarea fallida se pintan de rojo (color de error de la marca)
- const ROJO='#f97770',color=(p,i)=>{const t=orden[Math.min(orden.length-1,Math.floor(i*tareas.length/Q.length))];return t&&t.estado<0?ROJO:p.c};
+ // cada tarea tiene su trozo de la Q; mientras no termina, su trozo se ve tenue (no se da por cargado)
+ const ROJO='#f97770',tarea=i=>orden[Math.floor(i*tareas.length/Q.length)],color=(p,i)=>{const t=tarea(i);return t&&t.estado<0?ROJO:p.c},
+  tenue=i=>tareas.length&&!tarea(i)?.3:1;
+ // ritmo de formación: la Q se monta de forma continua desde el primer momento, en 2 s si la carga ya ha
+ // terminado y en 3 s como máximo si no; lo que siga pendiente a los 3 s queda tenue hasta que termine
+ let v=0,antes=0;const avanza=now=>{const dt=antes?now-antes:0;antes=now;v=Math.min(1,v+dt/(prog>=100?2000:3000))};
+ // arranca muy despacio, acelera mucho y frena mucho al final (curva quíntica)
+ const forma=()=>v<.5?16*v**5:1-(-2*v+2)**5/2;
  const fallos=()=>tareas.filter(t=>t.estado<0);
  const ini=performance.now();let prog=0,visibles=0,completa=0,comprime=0,bang=0,burst=false,blanco=false,done=false,raf=0;const free=[];
  const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2,easeIn=t=>t*t*t;
@@ -465,21 +472,21 @@ function vIntro(){
   progreso(now);g.clearRect(0,0,W,H);
   const S=escala(),D=Math.hypot(W,H);
   // 1. formación: se hacen visibles tantas partículas como diga el porcentaje
-  const meta=Math.round(Q.length*prog/100);
-  while(visibles<meta){const p=Q[visibles],a=Math.random()*6.283;p.c=color(p,visibles++);p.t0=now;p.ox=CX+Math.cos(a)*D*.6;p.oy=CY+Math.sin(a)*D*.6}
+  avanza(now);const meta=Math.round(Q.length*forma());
+  while(visibles<meta){const p=Q[visibles],a=Math.random()*6.283;visibles++;p.t0=now;p.ox=CX+Math.cos(a)*D*.6;p.oy=CY+Math.sin(a)*D*.6}
   const llegadas=visibles===Q.length&&now-Q[Q.length-1].t0>LLEGA;
   if(llegadas&&!completa)completa=now;
-  if(completa&&!comprime&&now-completa>ESPERA&&now-fin>pausa())comprime=now;
+  if(completa&&fin&&!comprime&&now-completa>ESPERA&&now-fin>pausa())comprime=now;
   // 2. compresión: en 1 s toda la Q se junta en un círculo muy pequeño
   const c=comprime?Math.min(1,(now-comprime)/COMPRIME):0,k=1-easeIn(c)*.96,amp=M*.0018*(1+c*4);
   if(c>=1&&!bang)bang=now;
   // 3. Big Bang
-  if(bang&&!burst){burst=true;const R=S*.04;
+  if(bang&&!burst){burst=true;const R=S*.04;Q.forEach((p,i)=>{p.c=color(p,i)});
    for(const p of Q){const a=Math.atan2(p.y,p.x)+(Math.random()-.5)*1.2,v=D*(.006+Math.random()*.016);free.push({x:CX+p.x*R,y:CY+p.y*R,vx:Math.cos(a)*v,vy:Math.sin(a)*v,c:p.c,r:Math.max(.8,p.r*S*.7)})}
    blancoIn()}
   if(!burst){for(let i=0;i<visibles;i++){const p=Q[i],u=Math.min(1,(now-p.t0)/LLEGA),e=ease(u);
     const tx=CX+p.x*S*k+Math.sin(now*.003*p.s+p.f)*amp,ty=CY+p.y*S*k+Math.cos(now*.0027*p.s+p.f)*amp;
-    dot(p.ox+(tx-p.ox)*e,p.oy+(ty-p.oy)*e,Math.max(.6,p.r*S*(.4+.6*e)*(c?Math.max(.35,k):1)),p.c,.3+.7*e)}
+    dot(p.ox+(tx-p.ox)*e,p.oy+(ty-p.oy)*e,Math.max(.6,p.r*S*(.4+.6*e)*(c?Math.max(.35,k):1)),color(p,i),(.3+.7*e)*tenue(i))}
    if(c>.6){const gl=(c-.6)/.4,gr=g.createRadialGradient(CX,CY,0,CX,CY,S*.35);gr.addColorStop(0,'rgba(255,255,255,'+.9*gl+')');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.beginPath();g.arc(CX,CY,S*.35,0,6.283);g.fill()}}
   else{const t=(now-bang)/1000,u=Math.min(1,t/.8);
    for(let i=free.length-1;i>=0;i--){const p=free[i];p.x+=p.vx;p.y+=p.vy;p.vx*=1.03;p.vy*=1.03;p.r*=1.006;if(p.x<-40||p.y<-40||p.x>W+40||p.y>H+40){free.splice(i,1);continue}dot(p.x,p.y,p.r,p.c)}
@@ -490,9 +497,9 @@ function vIntro(){
   requestAnimationFrame(()=>requestAnimationFrame(()=>b.classList.add('on')));
   setTimeout(()=>{finish();setTimeout(()=>{b.classList.remove('on');b.classList.add('fuera');setTimeout(()=>b.remove(),450)},60)},1000)}
  // con reducir movimiento: la Q aparece por tramos según la carga, sin vuelos ni compresión, y se funde
- function fijo(now){if(!cv.isConnected)return stop();progreso(now);g.clearRect(0,0,W,H);const S=escala(),n=Math.round(Q.length*prog/100);
-  for(let i=0;i<n;i++){const p=Q[i];dot(CX+p.x*S,CY+p.y*S,Math.max(.6,p.r*S),color(p,i))}
-  if(prog>=100){setTimeout(blancoIn,250+pausa());return}raf=requestAnimationFrame(fijo)}
+ function fijo(now){if(!cv.isConnected)return stop();progreso(now);g.clearRect(0,0,W,H);avanza(now);const S=escala(),n=Math.round(Q.length*forma());
+  for(let i=0;i<n;i++){const p=Q[i];dot(CX+p.x*S,CY+p.y*S,Math.max(.6,p.r*S),color(p,i),tenue(i))}
+  if(v>=1&&fin){setTimeout(blancoIn,250+pausa());return}raf=requestAnimationFrame(fijo)}
  function stop(){done=true;cancelAnimationFrame(raf);removeEventListener('resize',size)}
  function finish(){if(done&&!document.body.classList.contains('cargando'))return;stop();document.body.classList.remove('cargando');introDone=true;render()}
  raf=requestAnimationFrame(rm?fijo:frame);

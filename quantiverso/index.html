@@ -333,29 +333,37 @@ fieldset.metodo{border:0;padding:0;margin:0 0 12px}fieldset.metodo legend{paddin
 
 <script src="vendor/supabase.js"></script><!-- @supabase/supabase-js 2.45.4 (MIT) -->
 <script>
-/* Cuenta Quantiverso: Supabase Auth (proyecto quantiverso-dev). La sesión vive solo en memoria:
-   nada se guarda en el navegador y al recargar se vuelve a empezar (regla de Moli). */
+/* Cuenta Quantiverso: Supabase Auth (proyecto quantiverso-dev). Por defecto la sesión vive solo en memoria
+   y al recargar se vuelve a empezar (regla de Moli). Única excepción, pedida por Moli el 2026-12-04: si la persona
+   marca «Mantener la sesión iniciada», la sesión de Supabase se guarda en localStorage hasta que cierre sesión. */
 window.QAUTH=(()=>{
  const URL_SB='https://depkqnjhubnennrydoqq.supabase.co',CLAVE='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRlcGtxbmpodWJuZW5ucnlkb3FxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzODE1ODcsImV4cCI6MjExMTk1NzU4N30.zyra3_jNoIPOMnzb5IZWILXIy4o5APKUbzE0HpHivEw';
+ const CLAVE_SESION='sb-depkqnjhubnennrydoqq-auth-token';
+ const ls={getItem:k=>{try{return localStorage.getItem(k)}catch(e){return null}},setItem:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},removeItem:k=>{try{localStorage.removeItem(k)}catch(e){}}};
  const memoria={};const almacen={getItem:k=>memoria[k]??null,setItem:(k,v)=>{memoria[k]=v},removeItem:k=>{delete memoria[k]}};
- const sb=window.supabase?window.supabase.createClient(URL_SB,CLAVE,{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false,flowType:'implicit',storage:almacen}}):null;
+ const q0=new URLSearchParams(location.search),guardada=!!ls.getItem(CLAVE_SESION),mantener=q0.get('mantener')==='1'||guardada;
+ const sb=window.supabase?window.supabase.createClient(URL_SB,CLAVE,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'implicit',storage:mantener?ls:almacen,storageKey:CLAVE_SESION}}):null;
  // Google vuelve con #access_token=... (o con ?error=/#error=): se recoge antes de que el enrutador lea el hash.
  // ?ir= lleva la pantalla a la que volver. Sin almacenamiento del navegador: todo va en la URL.
  let vuelta=null;const h=new URLSearchParams(location.hash.slice(1)),q=new URLSearchParams(location.search);
  const destino=(q.get('ir')||'').replace(/[^a-z0-9\/_-]/gi,'')||null;
- const limpia=r=>{q.delete('ir');q.delete('error');q.delete('error_code');q.delete('error_description');const qs=q.toString();history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+'#'+r)};
+ const limpia=r=>{q.delete('ir');q.delete('mantener');q.delete('error');q.delete('error_code');q.delete('error_description');const qs=q.toString();history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+'#'+r)};
  if(h.get('access_token')){vuelta={access_token:h.get('access_token'),refresh_token:h.get('refresh_token')};limpia('entrar')}
  else if(h.get('error')||q.get('error')){vuelta={error:h.get('error_description')||q.get('error_description')||h.get('error')||q.get('error')};limpia('entrar')}
- const sesion=vuelta&&!vuelta.error&&sb?sb.auth.setSession(vuelta).then(async({data,error})=>{
-   if(error||!data.user)return null;
+ // sesión: la que trae Google al volver o, si se pidió mantenerla, la guardada de antes
+ const pideSesion=vuelta&&!vuelta.error?sb&&sb.auth.setSession(vuelta):guardada&&sb?sb.auth.getSession().then(({data})=>data.session?sb.auth.getUser():{data:{}}):null;
+ if(!vuelta&&q0.has('mantener')){q0.delete('mantener');const qs=q0.toString();history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+location.hash)}
+ const sesion=pideSesion?pideSesion.then(async({data,error})=>{
+   if(error||!data.user){if(guardada)ls.removeItem(CLAVE_SESION);return null}
    const {data:p}=await sb.from('perfiles').select('nombre,apellidos,telefono,foto_url,configurado_en').eq('id',data.user.id).maybeSingle();
    const m=data.user.user_metadata||{};
    return {id:data.user.id,email:data.user.email,nombre:(p&&p.nombre)||m.full_name||m.name||data.user.email.split('@')[0],apellidos:(p&&p.apellidos)||'',telefono:(p&&p.telefono)||'',configurado:!!(p&&p.configurado_en),foto:(p&&p.foto_url)||m.avatar_url||null};
  }):Promise.resolve(null);
  return {
-  sb,sesion,error:vuelta&&vuelta.error,vuelve:!!vuelta,destino,
-  google(ir){if(!sb)return false;sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname+(ir?'?ir='+encodeURIComponent(ir):''),queryParams:{prompt:'select_account'}}});return true},
-  salir(){if(sb)sb.auth.signOut({scope:'local'}).catch(()=>{})},
+  sb,sesion,error:vuelta&&vuelta.error,vuelve:!!vuelta,guardada,destino,
+  google(ir,mant){if(!sb)return false;const qs=new URLSearchParams();if(ir)qs.set('ir',ir);if(mant)qs.set('mantener','1');const t=qs.toString();
+   sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname+(t?'?'+t:''),queryParams:{prompt:'select_account'}}});return true},
+  salir(){if(sb)sb.auth.signOut({scope:'local'}).catch(()=>{});ls.removeItem(CLAVE_SESION)},
   // guarda campos del perfil en la base de datos (solo si la persona entró de verdad)
   async guardaPerfil(id,campos){if(!sb||!id)return true;const {error}=await sb.from('perfiles').update(campos).eq('id',id);return !error},
   poblacion:sb?sb.rpc('poblacion').then(({data})=>typeof data==='number'?data:null,()=>null):Promise.resolve(null)
@@ -791,12 +799,13 @@ function vEntrar(){
  S.reg=S.rec=S.enlace=null;const app=S.pending&&aById(S.pending),dest=S.next&&S.next.startsWith('app/')&&aById(S.next.split('/')[1]);
  pantalla('Entrar en Quantiverso',`${app||dest?`<p>Para ver <strong>${esc((app||dest).n)}</strong> entra con tu cuenta Quantiverso.</p>`:'<p class="mut">Una sola cuenta para todas las apps del universo.</p>'}
  <form id="f" novalidate><p><label for="email">Email</label><br><input id="email" type="email" autocomplete="username" inputmode="email" value="${esc(S.ultimoEmail||'')}"></p>
- ${campoPass('pass','current-password')}<div id="ferr" role="alert"></div>
+ ${campoPass('pass','current-password')}<p><label class="row"><input type="checkbox" id="mantener" ${S.mantener?'checked':''}> Mantener la sesión iniciada</label></p><div id="ferr" role="alert"></div>
  <p><button type="submit" class="prim">Entrar</button></p></form>
  <p style="text-align:center"><a href="#recuperar" id="olvido">¿Has olvidado la contraseña?</a></p>
  <p class="sep mut">o</p><p><button type="button" id="google" class="ancho prim">Continuar con Google</button></p>
  <p class="pie">¿No tienes cuenta? <a href="#registro" id="alta">Regístrate</a></p>`);
  document.getElementById('google').onclick=()=>conGoogle();
+ document.getElementById('mantener').onchange=e=>{S.mantener=e.target.checked};
  document.getElementById('f').onsubmit=e=>{e.preventDefault();const em=val('email').trim().toLowerCase(),pw=val('pass');
   if(!emailOk(em))return errEn('Escribe un email válido.');if(!pw)return errEn('Escribe tu contraseña.');
   const u=USERS.find(x=>x.email===em);S.ultimoEmail=em;
@@ -806,7 +815,7 @@ function vEntrar(){
 }
 // Con Google, la elección de cuenta la hace Google en su propia ventana (no es una pantalla de Quantiverso).
 // En el prototipo se simula que Google devuelve la cuenta de ejemplo de Nora.
-function conGoogle(){if(window.QAUTH&&QAUTH.google(S.pending?'dentro/'+S.pending:S.next))return;const g=GOOGLE[1];let u=USERS.find(x=>x.email===g.email);
+function conGoogle(){if(window.QAUTH&&QAUTH.google(S.pending?'dentro/'+S.pending:S.next,!!S.mantener))return;const g=GOOGLE[1];let u=USERS.find(x=>x.email===g.email);
  if(u)u.google=true;else u=nuevoUsuario({email:g.email,google:true,nombre:g.nombre});entrarCon(u)}
 function vRegistro(){
  const R=S.reg||(S.reg={paso:1,email:'',acepta:false}),atras=()=>{R.paso--;render()};
@@ -1008,12 +1017,13 @@ function render(){setTimeout(altoPie);
 }
 window.addEventListener('hashchange',render);render();
 if(window.QAUTH)QAUTH.poblacion.then(n=>{if(n==null)return;POBLACION=n;if(introDone&&(location.hash.slice(1)||'universo')==='universo')render()});
-// Vuelta de Google: cuando Supabase confirma la sesión, se entra con esa persona y se va a donde iba
-if(window.QAUTH&&QAUTH.vuelve){const fallo=()=>{S.flash={t:'No se pudo entrar con Google. Inténtalo de nuevo.',err:true};render()};
+// Vuelta de Google (o sesión mantenida): cuando Supabase confirma la sesión, se entra con esa persona y se va a donde iba
+if(window.QAUTH&&(QAUTH.vuelve||QAUTH.guardada)){const fallo=()=>{if(!QAUTH.vuelve)return;S.flash={t:'No se pudo entrar con Google. Inténtalo de nuevo.',err:true};render()};
  if(QAUTH.error)fallo();
  else QAUTH.sesion.then(d=>{if(!d)return fallo();let u=USERS.find(x=>x.email===d.email);
   if(u){u.google=true;u.foto=u.foto||d.foto}else u=nuevoUsuario({email:d.email,google:true,nombre:d.nombre,foto:d.foto});
   Object.assign(u,{sbId:d.id,apellidos:d.apellidos,telefono:d.telefono});if(d.configurado){u.onb=true;u.paso=5}
-  if(QAUTH.destino)S.next=QAUTH.destino;entrarCon(u)},fallo)}
+  if(QAUTH.destino)S.next=QAUTH.destino;
+  if(introDone)entrarCon(u);else S.user=u},fallo)}
 }
 </script>

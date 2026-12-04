@@ -10,5 +10,5 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 create function auth.role() returns text language sql stable as $$ select nullif(current_setting('request.jwt.claim.role', true), '') $$;
 grant usage on schema public, auth, extensions to anon, authenticated, service_role;
 grant execute on all functions in schema auth to anon, authenticated, service_role;
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+-- Como los proyectos nuevos de Supabase: anon y authenticated no reciben permisos de tabla por defecto
 alter default privileges in schema public grant all on tables to service_role;

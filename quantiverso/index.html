@@ -490,9 +490,9 @@ function vIntro(){
   if(llegadas&&!completa)completa=now;
   if(completa&&fin&&!comprime&&now-completa>ESPERA&&now-fin>pausa())comprime=now;
   // 2. compresión: en 1 s toda la Q se junta en un círculo muy pequeño
-  // mientras se forma, la Q se encoge hasta la mitad (acelera al principio y frena al final);
+  // mientras se forma, la Q se encoge hasta la mitad a velocidad constante (solo las partículas aceleran);
   // cuando termina de encogerse empieza la compresión final, a velocidad constante, hasta un círculo diminuto
-  const k0=1-.5*(v<.5?4*v**3:1-(-2*v+2)**3/2);
+  const k0=1-.5*v;
   const c=comprime?Math.min(1,(now-comprime)/COMPRIME):0,k=k0*(1-c*.94),amp=M*.0018*(1+c*4);
   if(c>=1&&!bang)bang=now;
   // 3. Big Bang

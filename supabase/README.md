@@ -1,0 +1,34 @@
+# Base de datos global de Quantiverso
+
+Un proyecto de Supabase por entorno (`quantiverso-dev`, después `-staging` y `-prod`), región UE. Es la base de datos madre del ecosistema: cuentas (Identity Provider) y registro de apps. Cada app tiene su propia base y se conecta a esta con "Entrar con Quantiverso".
+
+## Migraciones
+
+| Migración | Qué hace |
+|---|---|
+| `20261204100000_cuenta_quantiverso` | Perfiles, roles globales, consentimientos por app y borrados de cuenta |
+| `20261204100100_registro_apps` | Partículas, sistemas solares, apps, sus 5 valores, métricas públicas y vista `apps_publicas` |
+| `20261204100200_admin_alta_apps` | Perfil con nombre y foto de Google, rol `admin_quantiverso`, `registrar_app()` y catálogo de partículas |
+
+RLS en todas las tablas. Pruebas: `supabase/tests/ejecutar.sh` (Postgres 16 local con un stub de Supabase); corren en el CI en cada PR que toque `supabase/`.
+
+## Dar de alta la primera app
+
+Desde el editor SQL de Supabase (o como admin conectado):
+
+```sql
+insert into public.sistemas_solares (slug, nombre, categoria, dominio, color)
+values ('mi-sistema', 'Mi sistema', 'Categoría', null, '#bcb3fa');
+
+select public.registrar_app(
+  'mi-app', 'Mi app', 'Qué hace, en una frase.',
+  'mi-sistema', 'Ti', array['Ti','Au','Cl','Pr','S'],   -- partícula principal y sus 5 valores
+  '#7b8cde', 'https://mi-app.onrender.com');
+
+update public.apps set estado = 'publicada' where slug = 'mi-app';
+```
+
+## Login
+
+- Google y email con contraseña en Supabase Auth. Sesión solo en memoria (`persistSession: false`): nada se guarda en el navegador.
+- Datos personales y su anonimización: `supabase/anonimizar.sql`.

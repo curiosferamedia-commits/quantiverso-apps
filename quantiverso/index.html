@@ -441,7 +441,7 @@ const CATS=[...new Set(SISTEMAS.map(s=>s.cat))];
 const F=()=>({sis:sessionGet('sis'),mat:sessionGet('mat'),cat:sessionGet('cat')});
 const pasa=(a,f=F())=>(!f.sis||a.sis===f.sis)&&(!f.mat||a.p===f.mat||a.v.includes(f.mat))&&(!f.cat||sById(a.sis).cat===f.cat);
 const nFiltros=extra=>['sis','mat','cat',...extra].filter(k=>sessionGet(k)).length;
-function filtros(extraHTML='',extraKeys=[]){const f=F(),n=nFiltros(extraKeys);
+function filtros(extraHTML='',extraKeys=[]){if(!APPS.length)return '';const f=F(),n=nFiltros(extraKeys);
  return `<form class="row" id="filtros" aria-label="Filtros" style="margin:8px 0 12px" onsubmit="return false">
  <select id="f-sis" aria-label="Sistema solar"><option value="">Todos los sistemas</option>${SISTEMAS.map(s=>`<option value="${s.id}" ${f.sis===s.id?'selected':''}>${esc(s.n)}</option>`).join('')}</select>
  <select id="f-mat" aria-label="Materia"><option value="">Todas las materias</option>${PARTICULAS.map(p=>`<option value="${p.s}" ${f.mat===p.s?'selected':''}>${p.s} ${esc(p.n)}</option>`).join('')}</select>
@@ -563,8 +563,8 @@ function vUniverso(){
   const grupos=new Map();APPS.filter(a=>ok(a)&&(!fx||a.sis===fx.s.id)).forEach(a=>{if(!grupos.has(a.p))grupos.set(a.p,[]);grupos.get(a.p).push(a)});
   const lista=grupos.size?`<ul class="mat-lista">${[...grupos].sort((x,y)=>ELEM.indexOf(x[0])-ELEM.indexOf(y[0])).map(([sm,as])=>{const pp=pById(sm);return `<li><span class="mat-sim" style="--pc:${pp.c}" title="${esc(pp.n)}">${sm}</span><ul aria-label="${esc(pp.n)}">${as.map(a=>`<li><button type="button" class="link" data-app="${a.id}">${esc(a.n)}</button></li>`).join('')}</ul></li>`}).join('')}</ul>`:'<p class="mut">Ninguna app cumple los filtros.</p>';
   return `${tit(fx?esc(fx.s.n):'Universo')}<div class="uni-barra">${fx?`<button id="back" class="ico-btn" aria-label="Volver al universo"><svg class="ic" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,128a8,8,0,0,1-8,8H120v64a8,8,0,0,1-13.66,5.66l-72-72a8,8,0,0,1,0-11.32l72-72A8,8,0,0,1,120,56v64h96A8,8,0,0,1,224,128Z"/></svg><span>Universo</span></button>`:''}
-   <button id="t-fil" class="ico-btn" aria-expanded="${panel==='fil'}" aria-controls="p-fil"><svg class="ic" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM144,176H112a8,8,0,0,1,0-16h32a8,8,0,0,1,0,16Zm32-40H80a8,8,0,0,1,0-16h96a8,8,0,0,1,0,16Zm32-40H48a8,8,0,0,1,0-16H208a8,8,0,0,1,0,16Z"/></svg><span>Filtros${nf?` (${nf})`:''}</span><svg class="ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z" fill="currentColor"/></svg></button>
-   <button id="t-lis" class="ico-btn" aria-expanded="${panel==='lis'}" aria-controls="p-lis"><svg class="ic" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M196.12,128c24.65-34.61,37.22-70.38,19.74-87.86S162.61,35.23,128,59.88C93.39,35.23,57.62,22.66,40.14,40.14S35.23,93.39,59.88,128c-24.65,34.61-37.22,70.38-19.74,87.86h0c5.63,5.63,13.15,8.14,21.91,8.14,18.47,0,42.48-11.17,66-27.88C151.47,212.83,175.47,224,194,224c8.76,0,16.29-2.52,21.91-8.14h0C233.34,198.38,220.77,162.61,196.12,128Zm8.43-76.55c7.64,7.64,2.48,32.4-18.52,63.28a300.33,300.33,0,0,0-21.19-23.57A302.47,302.47,0,0,0,141.27,70C172.15,49,196.91,43.81,204.55,51.45Zm-153.1,0c2.2-2.21,5.83-3.35,10.62-3.35C73.89,48.1,92.76,55,114.72,70A304,304,0,0,0,91.16,91.16,300.33,300.33,0,0,0,70,114.73C49,83.85,43.81,59.09,51.45,51.45Zm0,153.1C43.81,196.91,49,172.15,70,141.27a300.33,300.33,0,0,0,21.19,23.57A304.18,304.18,0,0,0,114.73,186C83.85,207,59.09,212.19,51.45,204.55ZM128,140a12,12,0,1,1,12-12A12,12,0,0,1,128,140Zm76.55,64.56c-7.64,7.65-32.4,2.48-63.28-18.52a304.18,304.18,0,0,0,23.57-21.19A300.33,300.33,0,0,0,186,141.27C207,172.15,212.19,196.91,204.55,204.55Z"/></svg><span>Materia</span><svg class="ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z" fill="currentColor"/></svg></button></div>${flash()}
+   ${sis.length?`<button id="t-fil" class="ico-btn" aria-expanded="${panel==='fil'}" aria-controls="p-fil"><svg class="ic" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM144,176H112a8,8,0,0,1,0-16h32a8,8,0,0,1,0,16Zm32-40H80a8,8,0,0,1,0-16h96a8,8,0,0,1,0,16Zm32-40H48a8,8,0,0,1,0-16H208a8,8,0,0,1,0,16Z"/></svg><span>Filtros${nf?` (${nf})`:''}</span><svg class="ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z" fill="currentColor"/></svg></button>
+   <button id="t-lis" class="ico-btn" aria-expanded="${panel==='lis'}" aria-controls="p-lis"><svg class="ic" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M196.12,128c24.65-34.61,37.22-70.38,19.74-87.86S162.61,35.23,128,59.88C93.39,35.23,57.62,22.66,40.14,40.14S35.23,93.39,59.88,128c-24.65,34.61-37.22,70.38-19.74,87.86h0c5.63,5.63,13.15,8.14,21.91,8.14,18.47,0,42.48-11.17,66-27.88C151.47,212.83,175.47,224,194,224c8.76,0,16.29-2.52,21.91-8.14h0C233.34,198.38,220.77,162.61,196.12,128Zm8.43-76.55c7.64,7.64,2.48,32.4-18.52,63.28a300.33,300.33,0,0,0-21.19-23.57A302.47,302.47,0,0,0,141.27,70C172.15,49,196.91,43.81,204.55,51.45Zm-153.1,0c2.2-2.21,5.83-3.35,10.62-3.35C73.89,48.1,92.76,55,114.72,70A304,304,0,0,0,91.16,91.16,300.33,300.33,0,0,0,70,114.73C49,83.85,43.81,59.09,51.45,51.45Zm0,153.1C43.81,196.91,49,172.15,70,141.27a300.33,300.33,0,0,0,21.19,23.57A304.18,304.18,0,0,0,114.73,186C83.85,207,59.09,212.19,51.45,204.55ZM128,140a12,12,0,1,1,12-12A12,12,0,0,1,128,140Zm76.55,64.56c-7.64,7.65-32.4,2.48-63.28-18.52a304.18,304.18,0,0,0,23.57-21.19A300.33,300.33,0,0,0,186,141.27C207,172.15,212.19,196.91,204.55,204.55Z"/></svg><span>Materia</span><svg class="ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z" fill="currentColor"/></svg></button>`:''}</div>${flash()}
    <div id="p-fil" class="uni-panel" ${panel==='fil'?'':'hidden'}>${fl}</div><div id="p-lis" class="uni-panel" ${panel==='lis'?'':'hidden'}>${lista}</div>
 `};
  view.innerHTML=`${svg}<div class="uni-capa" id="capa"></div><div id="uni-tip" class="uni-datos uni-tip" hidden></div>`;
@@ -576,7 +576,7 @@ function vUniverso(){
  // cámara: centro (cx,cy) y escala k (unidades del mundo por píxel); se acerca suavemente al objetivo
  const objetivo=()=>{const W=W0(),H=H0(),ap=S.uniApp?aById(S.uniApp):null,fx=ap?sis.find(x=>x.s.id===ap.sis):S.uniSys?sis.find(x=>x.s.id===S.uniSys):null;
   const arriba=Math.min(230,H*.3),pie=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pie'))||0,abajo=(ap?Math.min(260,H*.36):70)+pie,hu=H-arriba-abajo,m=ap?Math.min(W-32,hu):Math.min(W-32,H-160);
-  let cx=0,cy=0,k=(Math.max(...sis.map(x=>x.R))+SIS_R+8)*2/m;   // encuadra hasta el sistema más lejano
+  let cx=0,cy=0,k=(sis.length?Math.max(...sis.map(x=>x.R))+SIS_R+8:RQ*3)*2/m;   // encuadra hasta el sistema más lejano
   if(ap){const p=fx.apps.find(p=>p.a.id===ap.id);cx=fx.x+p.x;cy=fx.y+p.y;k=p.r*5/m}else if(fx){cx=fx.x;cy=fx.y;k=(SIS_R+6)*2/m}
   const o={cx,cy:ap?cy-((arriba-abajo)/2)*k:cy,k};return S.uniLibre||o};
  const kVista=()=>{const l=S.uniLibre;S.uniLibre=null;const o=objetivo();S.uniLibre=l;return o.k};
@@ -605,7 +605,7 @@ function vUniverso(){
   const b=document.getElementById('back');if(b)b.onclick=volver;
   if(ap){document.getElementById('ver-ficha').onclick=()=>go('app/'+ap.id);
    document.getElementById('entrar-app').onclick=()=>{S.pending=ap.id;if(!S.user.consent[ap.id])go('consentimiento');else go('dentro/'+ap.id)};return}
-  const tog=(id,v)=>{document.getElementById(id).onclick=()=>{S.uniPanel=S.uniPanel===v?'':v;cambia()}};tog('t-fil','fil');tog('t-lis','lis');
+  const tog=(id,v)=>{document.getElementById(id).onclick=()=>{S.uniPanel=S.uniPanel===v?'':v;cambia()}};if(sis.length){tog('t-fil','fil');tog('t-lis','lis')}
   bindFiltros();
   document.querySelectorAll('#capa [data-sys]:not(:disabled)').forEach(e=>e.onclick=()=>irSis(e.dataset.sys));
   document.querySelectorAll('#capa [data-app]:not(:disabled)').forEach(e=>e.onclick=()=>irApp(e.dataset.app))}
@@ -699,7 +699,8 @@ function vBuscar(){
  bindFiltros();
  const run=()=>{const q=document.getElementById('q').value;sessionSet('q',q);const f=F(),r=ordenar(buscar(q,f).filter(a=>!tf||(a.tend==null?'Nueva':tendTxt(a.tend))===tf),o,q),any=nFiltros(['tend']);
   let html='';
-  if(!r.length)html=`<div class="msg" role="status">Ninguna app coincide${q?` con «${esc(q)}»`:''}.${any?' <button id="clr">Quitar filtros</button>':''} También puedes buscar por materia en la <a href="#tabla">tabla periódica</a>.</div>`;
+  if(!APPS.length)html='<div class="msg" role="status">Todavía no hay ninguna app en Quantiverso.</div>';
+  else if(!r.length)html=`<div class="msg" role="status">Ninguna app coincide${q?` con «${esc(q)}»`:''}.${any?' <button id="clr">Quitar filtros</button>':''} También puedes buscar por materia en la <a href="#tabla">tabla periódica</a>.</div>`;
   else if(g==='ninguno')html=`<p class="mut">${r.length} ${r.length===1?'app':'apps'}</p><ul class="list">${r.map(tarjeta).join('')}</ul>`;
   else{const m=new Map();r.forEach(a=>{const[n,k]=GRUPO[g].g(a);if(!m.has(n))m.set(n,{k,apps:[]});m.get(n).apps.push(a)});
    html=`<p class="mut">${r.length} ${r.length===1?'app':'apps'} en ${m.size} ${m.size===1?'grupo':'grupos'}</p>`+[...m].sort((x,y)=>x[1].k-y[1].k).map(([n,v])=>`<section class="grupo"><h2>${esc(n)} <span class="mut">(${v.apps.length})</span></h2><ul class="list">${v.apps.map(tarjeta).join('')}</ul></section>`).join('')}
@@ -873,7 +874,7 @@ function vCuenta(sub){
  if(S.deleting){vBorrando();return}
  const u=S.user,apps=Object.keys(u.consent),volver='<p><a href="#cuenta">← Mi cuenta</a></p>';
  if(!sub){
-  view.innerHTML=`<p class="mut" style="font-size:14px">En el diseño esto será un panel lateral que se abre desde la derecha.</p><h1>Mi cuenta</h1>${flash()}
+  view.innerHTML=`<h1>Mi cuenta</h1>${flash()}
   <div class="perfil">${avatarHTML(u,'grande')}<div><strong>${esc(u.nombre)}</strong><br><span class="mut">${esc(u.email)}</span></div></div>
   <ul class="list menu"><li><a href="#cuenta/perfil">Editar perfil</a></li><li><a href="#cuenta/seguridad">Seguridad <span class="mut">· segundo paso ${u.dosfa?'activado':'desactivado'}</span></a></li>
   <li><a href="#cuenta/apps">Apps conectadas <span class="mut">· ${apps.length}</span></a></li><li><a href="#cuenta/privacidad">Privacidad</a></li><li><a href="#cuenta/borrar">Borrar cuenta</a></li></ul>

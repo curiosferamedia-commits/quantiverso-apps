@@ -360,7 +360,7 @@ window.QAUTH=(()=>{
    return {id:data.user.id,email:data.user.email,nombre:(p&&p.nombre)||m.full_name||m.name||data.user.email.split('@')[0],apellidos:(p&&p.apellidos)||'',telefono:(p&&p.telefono)||'',configurado:!!(p&&p.configurado_en),foto:(p&&p.foto_url)||m.avatar_url||null};
  }):Promise.resolve(null);
  return {
-  sb,sesion,error:vuelta&&vuelta.error,vuelve:!!vuelta,guardada,destino,
+  sb,sesion,compruebaSesion:!!pideSesion,error:vuelta&&vuelta.error,vuelve:!!vuelta,guardada,destino,
   google(ir,mant){if(!sb)return false;const qs=new URLSearchParams();if(ir)qs.set('ir',ir);if(mant)qs.set('mantener','1');const t=qs.toString();
    sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname+(t?'?'+t:''),queryParams:{prompt:'select_account'}}});return true},
   salir(){if(sb)sb.auth.signOut({scope:'local'}).catch(()=>{});ls.removeItem(CLAVE_SESION)},
@@ -422,7 +422,7 @@ function vIntro(){
  const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
  view.innerHTML=`<div class="carga" id="carga"><canvas id="cv" aria-hidden="true"></canvas>
  <div role="progressbar" aria-label="Cargando Quantiverso" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="pb"></div>
- <div class="pie-c"><h1>Creando el universo</h1><p id="step" class="mut" aria-live="polite">Leyendo el registro de apps…</p>
+ <div class="pie-c"><h1>Creando el universo</h1><p id="step" class="mut" aria-live="polite"></p>
  <div class="row centro"><button id="skip">Saltar intro</button></div></div></div>`;
  const cv=document.getElementById('cv'),g=cv.getContext('2d'),dpr=Math.min(2,window.devicePixelRatio||1);
  let W=360,H=640,M=360,CX=180,CY=300;
@@ -434,28 +434,42 @@ function vIntro(){
   Q.push({x,y,r:QICO.p[k+2]/1000,c:QICO.c[QICO.p[k+3]],ang:(a+6.283)%6.283+Math.random()*.25,f:Math.random()*6.283,s:.6+Math.random()*.8,t0:0,ox:0,oy:0})}
  Q.sort((a,b)=>a.ang-b.ang);
  const LLEGA=450,COMPRIME=1000,ESPERA=150;   // ms: vuelo de cada partícula, compresión y pausa con la Q completa
- // Carga real: tipografías, población, sesión y fondo. El porcentaje nunca va por delante del tiempo mínimo (2,2 s)
- // y a los 3,2 s se da por completa, para que todo dure 5 s como máximo.
- const tareas=[document.fonts?document.fonts.ready:null,window.QAUTH&&QAUTH.poblacion,window.QAUTH&&QAUTH.sesion,
-  new Promise(r=>{const i=new Image();i.onload=i.onerror=r;const m=getComputedStyle(document.body).backgroundImage.match(/url\(["']?([^"')]+)/);if(m)i.src=m[1];else r()})].filter(Boolean);
- let hechas=0;tareas.forEach(p=>Promise.resolve(p).catch(()=>{}).then(()=>{hechas++}));
- const steps=['Leyendo el registro de apps…','Cargando métricas públicas…','Preparando los recursos gráficos…','Listo'];
+ // Carga real, sin relleno: el porcentaje es el de las tareas terminadas y el texto dice cuál sigue en marcha.
+ // Si una falla (o tarda más de 10 s) se dice tal cual y se sigue; nada se da por cargado sin haberlo cargado.
+ const conTope=p=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no('tiempo'),10000))]);
+ const fondo=()=>new Promise((si,no)=>{const m=getComputedStyle(document.body).backgroundImage.match(/url\(["']?([^"')]+)/);if(!m)return si();const i=new Image();i.onload=si;i.onerror=no;i.src=m[1]});
+ const tareas=[
+  document.fonts&&{txt:'Cargando las tipografías…',mal:'No se han podido cargar las tipografías',p:document.fonts.ready},
+  window.QAUTH&&{txt:'Contando la población de Quantiverso…',mal:'No se ha podido contar la población',p:QAUTH.poblacion.then(n=>{if(typeof n!=='number')throw 0})},
+  window.QAUTH&&QAUTH.compruebaSesion&&{txt:'Comprobando tu sesión…',mal:'No se ha podido comprobar tu sesión',p:QAUTH.sesion},
+  {txt:'Cargando la imagen del espacio…',mal:'No se ha podido cargar la imagen del espacio',p:fondo()}
+ ].filter(Boolean);
+ const orden=[];   // tareas en el orden en que terminan: cada una llena su parte de la Q
+ tareas.forEach(t=>{t.estado=0;conTope(Promise.resolve(t.p)).then(()=>{t.estado=1;orden.push(t)},()=>{t.estado=-1;orden.push(t)})});
+ // las partículas de la parte de una tarea fallida se pintan de rojo (color de error de la marca)
+ const ROJO='#f97770',color=(p,i)=>{const t=orden[Math.min(orden.length-1,Math.floor(i*tareas.length/Q.length))];return t&&t.estado<0?ROJO:p.c};
+ const fallos=()=>tareas.filter(t=>t.estado<0);
  const ini=performance.now();let prog=0,visibles=0,completa=0,comprime=0,bang=0,burst=false,blanco=false,done=false,raf=0;const free=[];
  const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2,easeIn=t=>t*t*t;
  function dot(x,y,r,c,a=1){g.globalAlpha=a;g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,6.283);g.fill();g.globalAlpha=1}
- function progreso(now){const el=now-ini,real=tareas.length?hechas/tareas.length*100:100,tiempo=el/2000*100;
-  prog=el>3200?100:Math.min(100,Math.round(Math.min(real,tiempo)));
-  document.getElementById('pb')?.setAttribute('aria-valuenow',prog);const st=document.getElementById('step');if(st)st.textContent=steps[prog>=100?3:Math.min(2,(prog/34)|0)]}
+ let fin=0;   // momento en que acabó la última tarea
+ function progreso(now){const hechas=tareas.filter(t=>t.estado).length;
+  prog=tareas.length?Math.round(hechas/tareas.length*100):100;if(prog>=100&&!fin)fin=now;
+  document.getElementById('pb')?.setAttribute('aria-valuenow',prog);const st=document.getElementById('step');if(!st)return;
+  const pend=tareas.find(t=>!t.estado),f=fallos();
+  st.textContent=pend?pend.txt:f.length?f.map(t=>t.mal).join('. '):'Listo'}
+ // con algún fallo, la Q espera 2 s completa para que el aviso se pueda leer
+ const pausa=()=>fallos().length?2000:0;
  function frame(now){
   if(!cv.isConnected)return stop();
   progreso(now);g.clearRect(0,0,W,H);
   const S=escala(),D=Math.hypot(W,H);
   // 1. formación: se hacen visibles tantas partículas como diga el porcentaje
   const meta=Math.round(Q.length*prog/100);
-  while(visibles<meta){const p=Q[visibles++],a=Math.random()*6.283;p.t0=now;p.ox=CX+Math.cos(a)*D*.6;p.oy=CY+Math.sin(a)*D*.6}
+  while(visibles<meta){const p=Q[visibles],a=Math.random()*6.283;p.c=color(p,visibles++);p.t0=now;p.ox=CX+Math.cos(a)*D*.6;p.oy=CY+Math.sin(a)*D*.6}
   const llegadas=visibles===Q.length&&now-Q[Q.length-1].t0>LLEGA;
   if(llegadas&&!completa)completa=now;
-  if(completa&&!comprime&&now-completa>ESPERA)comprime=now;
+  if(completa&&!comprime&&now-completa>ESPERA&&now-fin>pausa())comprime=now;
   // 2. compresión: en 1 s toda la Q se junta en un círculo muy pequeño
   const c=comprime?Math.min(1,(now-comprime)/COMPRIME):0,k=1-easeIn(c)*.96,amp=M*.0018*(1+c*4);
   if(c>=1&&!bang)bang=now;
@@ -477,8 +491,8 @@ function vIntro(){
   setTimeout(()=>{finish();setTimeout(()=>{b.classList.remove('on');b.classList.add('fuera');setTimeout(()=>b.remove(),450)},60)},1000)}
  // con reducir movimiento: la Q aparece por tramos según la carga, sin vuelos ni compresión, y se funde
  function fijo(now){if(!cv.isConnected)return stop();progreso(now);g.clearRect(0,0,W,H);const S=escala(),n=Math.round(Q.length*prog/100);
-  for(let i=0;i<n;i++){const p=Q[i];dot(CX+p.x*S,CY+p.y*S,Math.max(.6,p.r*S),p.c)}
-  if(prog>=100){setTimeout(blancoIn,250);return}raf=requestAnimationFrame(fijo)}
+  for(let i=0;i<n;i++){const p=Q[i];dot(CX+p.x*S,CY+p.y*S,Math.max(.6,p.r*S),color(p,i))}
+  if(prog>=100){setTimeout(blancoIn,250+pausa());return}raf=requestAnimationFrame(fijo)}
  function stop(){done=true;cancelAnimationFrame(raf);removeEventListener('resize',size)}
  function finish(){if(done&&!document.body.classList.contains('cargando'))return;stop();document.body.classList.remove('cargando');introDone=true;render()}
  raf=requestAnimationFrame(rm?fijo:frame);

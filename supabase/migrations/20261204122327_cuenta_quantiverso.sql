@@ -6,7 +6,7 @@
 --   claves de firma asimétricas (RS256/ES256): los ID tokens fallan con HS256
 --   comprobación de contraseñas filtradas activada; MFA TOTP activado
 
-create extension if not exists citext;
+create extension if not exists citext with schema extensions;
 
 -- Perfil público mínimo de cada persona
 create table public.perfiles (

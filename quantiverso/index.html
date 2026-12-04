@@ -632,11 +632,14 @@ function vUniverso(){
  const zoomEn=(px,py,f)=>{const W=W0(),H=H0(),wx=cam.cx+(px-W/2)*cam.k,wy=cam.cy+(py-H/2)*cam.k,kMax=kVista()*1.6,kMin=.012;
   const k=Math.min(kMax,Math.max(kMin,cam.k*f));S.uniLibre={cx:wx-(px-W/2)*k,cy:wy-(py-H/2)*k,k};cam.cx=S.uniLibre.cx;cam.cy=S.uniLibre.cy;cam.k=k;if(rm)frame(performance.now())};
  el.addEventListener('wheel',e=>{e.preventDefault();zoomEn(e.clientX,e.clientY,Math.exp(e.deltaY*(e.ctrlKey?.01:.0015)))},{passive:false});
- // y con dos dedos en pantallas táctiles, hacia el punto medio
- const dedos=new Map();let dist0=0;
- el.addEventListener('pointerdown',e=>{dedos.set(e.pointerId,[e.clientX,e.clientY]);if(dedos.size===2){const [a,b]=[...dedos.values()];dist0=Math.hypot(a[0]-b[0],a[1]-b[1])}});
- el.addEventListener('pointermove',e=>{if(!dedos.has(e.pointerId))return;dedos.set(e.pointerId,[e.clientX,e.clientY]);if(dedos.size===2&&dist0){const [a,b]=[...dedos.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);zoomEn((a[0]+b[0])/2,(a[1]+b[1])/2,dist0/d);dist0=d}});
- const suelta=e=>{dedos.delete(e.pointerId);if(dedos.size<2)dist0=0};el.addEventListener('pointerup',suelta);el.addEventListener('pointercancel',suelta);
+ // y con dos dedos en pantallas táctiles: pellizcar acerca o aleja hacia el punto medio,
+ // y mover los dos dedos a la vez desplaza el universo
+ const dedos=new Map();let dist0=0,medio0=null;
+ const panear=(dx,dy)=>{if(!dx&&!dy)return;S.uniLibre={cx:cam.cx-dx*cam.k,cy:cam.cy-dy*cam.k,k:cam.k};cam.cx=S.uniLibre.cx;cam.cy=S.uniLibre.cy;if(rm)frame(performance.now())};
+ el.addEventListener('pointerdown',e=>{dedos.set(e.pointerId,[e.clientX,e.clientY]);if(dedos.size===2){const [a,b]=[...dedos.values()];dist0=Math.hypot(a[0]-b[0],a[1]-b[1]);medio0=[(a[0]+b[0])/2,(a[1]+b[1])/2]}});
+ el.addEventListener('pointermove',e=>{if(!dedos.has(e.pointerId))return;dedos.set(e.pointerId,[e.clientX,e.clientY]);if(dedos.size===2&&dist0){const [a,b]=[...dedos.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+  panear(m[0]-medio0[0],m[1]-medio0[1]);zoomEn(m[0],m[1],dist0/d);dist0=d;medio0=m}});
+ const suelta=e=>{dedos.delete(e.pointerId);if(dedos.size<2){dist0=0;medio0=null}};el.addEventListener('pointerup',suelta);el.addEventListener('pointercancel',suelta);
 }
 
 function vFicha(id){

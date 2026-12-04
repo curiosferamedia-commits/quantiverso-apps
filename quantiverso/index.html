@@ -331,7 +331,7 @@ fieldset.metodo{border:0;padding:0;margin:0 0 12px}fieldset.metodo legend{paddin
 <main class="pad"><div class="wrap" id="view" tabindex="-1"></div></main>
 <footer class="pad mut pie-pag" id="pie"><span class="wrap">© 2026 Quantiverso</span></footer>
 
-<script src="vendor/supabase.js"></script><!-- @supabase/supabase-js 2.45.4 (MIT) -->
+<script src="vendor/supabase.js"></script><!-- @supabase/supabase-js 2.120.0 (MIT) -->
 <script>
 /* Cuenta Quantiverso: Supabase Auth (proyecto quantiverso-dev). Por defecto la sesión vive solo en memoria
    y al recargar se vuelve a empezar (regla de Moli). Única excepción, pedida por Moli el 2026-12-04: si la persona
@@ -342,7 +342,7 @@ window.QAUTH=(()=>{
  const ls={getItem:k=>{try{return localStorage.getItem(k)}catch(e){return null}},setItem:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},removeItem:k=>{try{localStorage.removeItem(k)}catch(e){}}};
  const memoria={};const almacen={getItem:k=>memoria[k]??null,setItem:(k,v)=>{memoria[k]=v},removeItem:k=>{delete memoria[k]}};
  const q0=new URLSearchParams(location.search),guardada=!!ls.getItem(CLAVE_SESION),mantener=q0.get('mantener')==='1'||guardada;
- const sb=window.supabase?window.supabase.createClient(URL_SB,CLAVE,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'implicit',storage:mantener?ls:almacen,storageKey:CLAVE_SESION}}):null;
+ const sb=window.supabase?window.supabase.createClient(URL_SB,CLAVE,{auth:{experimental:{passkey:true},persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'implicit',storage:mantener?ls:almacen,storageKey:CLAVE_SESION}}):null;
  // Google vuelve con #access_token=... (o con ?error=/#error=): se recoge antes de que el enrutador lea el hash.
  // ?ir= lleva la pantalla a la que volver. Sin almacenamiento del navegador: todo va en la URL.
  let vuelta=null;const h=new URLSearchParams(location.hash.slice(1)),q=new URLSearchParams(location.search);
@@ -353,14 +353,26 @@ window.QAUTH=(()=>{
  // sesión: la que trae Google al volver o, si se pidió mantenerla, la guardada de antes
  const pideSesion=vuelta&&!vuelta.error?sb&&sb.auth.setSession(vuelta):guardada&&sb?sb.auth.getSession().then(({data})=>data.session?sb.auth.getUser():{data:{}}):null;
  if(!vuelta&&q0.has('mantener')){q0.delete('mantener');const qs=q0.toString();history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+location.hash)}
- const sesion=pideSesion?pideSesion.then(async({data,error})=>{
-   if(error||!data.user){if(guardada)ls.removeItem(CLAVE_SESION);return null}
+ const datosDe=async user=>{const data={user};
    const {data:p}=await sb.from('perfiles').select('nombre,apellidos,telefono,foto_url,configurado_en').eq('id',data.user.id).maybeSingle();
    const m=data.user.user_metadata||{};
-   return {id:data.user.id,email:data.user.email,nombre:(p&&p.nombre)||m.full_name||m.name||data.user.email.split('@')[0],apellidos:(p&&p.apellidos)||'',telefono:(p&&p.telefono)||'',configurado:!!(p&&p.configurado_en),foto:(p&&p.foto_url)||m.avatar_url||null};
- }):Promise.resolve(null);
+   return {id:data.user.id,email:data.user.email,nombre:(p&&p.nombre)||m.full_name||m.name||data.user.email.split('@')[0],apellidos:(p&&p.apellidos)||'',telefono:(p&&p.telefono)||'',configurado:!!(p&&p.configurado_en),foto:(p&&p.foto_url)||m.avatar_url||null}};
+ const sesion=pideSesion?pideSesion.then(({data,error})=>{
+   if(error||!data.user){if(guardada)ls.removeItem(CLAVE_SESION);return null}
+   return datosDe(data.user)}):Promise.resolve(null);
+ // huella (passkeys, WebAuthn): el móvil o el ordenador identifica a la persona con huella, cara o PIN
+ const motivo=e=>{const c=e&&(e.code||e.name)||'';return c==='NotAllowedError'||c==='AbortError'?'cancelada':c};
+ const huella={
+  disponible:!!(sb&&window.PublicKeyCredential&&navigator.credentials),
+  async entrar(mant){try{const {data,error}=await sb.auth.signInWithPasskey();if(error)return {error:motivo(error)};
+    if(mant){const v=almacen.getItem(CLAVE_SESION);if(v)ls.setItem(CLAVE_SESION,v)}
+    return {datos:await datosDe(data.user)}}catch(e){return {error:motivo(e)}}},
+  async registrar(){try{const {data,error}=await sb.auth.registerPasskey();return error?{error:motivo(error)}:{huella:data}}catch(e){return {error:motivo(e)}}},
+  async lista(){const {data,error}=await sb.auth.passkey.list();return error?null:data||[]},
+  async quita(id){const {error}=await sb.auth.passkey.delete({passkeyId:id});return !error}
+ };
  return {
-  sb,sesion,compruebaSesion:!!pideSesion,error:vuelta&&vuelta.error,vuelve:!!vuelta,guardada,destino,
+  sb,sesion,huella,compruebaSesion:!!pideSesion,error:vuelta&&vuelta.error,vuelve:!!vuelta,guardada,destino,
   google(ir,mant){if(!sb)return false;const qs=new URLSearchParams();if(ir)qs.set('ir',ir);if(mant)qs.set('mantener','1');const t=qs.toString();
    sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname+(t?'?'+t:''),queryParams:{prompt:'select_account'}}});return true},
   salir(){if(sb)sb.auth.signOut({scope:'local'}).catch(()=>{});ls.removeItem(CLAVE_SESION)},
@@ -478,15 +490,18 @@ function vIntro(){
   if(llegadas&&!completa)completa=now;
   if(completa&&fin&&!comprime&&now-completa>ESPERA&&now-fin>pausa())comprime=now;
   // 2. compresión: en 1 s toda la Q se junta en un círculo muy pequeño
-  const c=comprime?Math.min(1,(now-comprime)/COMPRIME):0,k=1-easeIn(c)*.96,amp=M*.0018*(1+c*4);
+  // mientras se forma, la Q se encoge hasta la mitad (acelera al principio y frena al final);
+  // cuando termina de encogerse empieza la compresión final hasta un círculo diminuto
+  const k0=1-.5*(v<.5?4*v**3:1-(-2*v+2)**3/2);
+  const c=comprime?Math.min(1,(now-comprime)/COMPRIME):0,k=k0*(1-easeIn(c)*.94),amp=M*.0018*(1+c*4);
   if(c>=1&&!bang)bang=now;
   // 3. Big Bang
-  if(bang&&!burst){burst=true;const R=S*.04;Q.forEach((p,i)=>{p.c=color(p,i)});
+  if(bang&&!burst){burst=true;const R=S*.03;Q.forEach((p,i)=>{p.c=color(p,i)});
    for(const p of Q){const a=Math.atan2(p.y,p.x)+(Math.random()-.5)*1.2,v=D*(.006+Math.random()*.016);free.push({x:CX+p.x*R,y:CY+p.y*R,vx:Math.cos(a)*v,vy:Math.sin(a)*v,c:p.c,r:Math.max(.8,p.r*S*.7)})}
    blancoIn()}
   if(!burst){for(let i=0;i<visibles;i++){const p=Q[i],u=Math.min(1,(now-p.t0)/LLEGA),e=ease(u);
     const tx=CX+p.x*S*k+Math.sin(now*.003*p.s+p.f)*amp,ty=CY+p.y*S*k+Math.cos(now*.0027*p.s+p.f)*amp;
-    dot(p.ox+(tx-p.ox)*e,p.oy+(ty-p.oy)*e,Math.max(.6,p.r*S*(.4+.6*e)*(c?Math.max(.35,k):1)),color(p,i),(.3+.7*e)*tenue(i))}
+    dot(p.ox+(tx-p.ox)*e,p.oy+(ty-p.oy)*e,Math.max(.6,p.r*S*(.4+.6*e)*Math.max(.35,k)),color(p,i),(.3+.7*e)*tenue(i))}
    if(c>.6){const gl=(c-.6)/.4,gr=g.createRadialGradient(CX,CY,0,CX,CY,S*.35);gr.addColorStop(0,'rgba(255,255,255,'+.9*gl+')');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.beginPath();g.arc(CX,CY,S*.35,0,6.283);g.fill()}}
   else{const t=(now-bang)/1000,u=Math.min(1,t/.8);
    for(let i=free.length-1;i>=0;i--){const p=free[i];p.x+=p.vx;p.y+=p.vy;p.vx*=1.03;p.vy*=1.03;p.r*=1.006;if(p.x<-40||p.y<-40||p.x>W+40||p.y>H+40){free.splice(i,1);continue}dot(p.x,p.y,p.r,p.c)}
@@ -824,6 +839,14 @@ function entrarCon(u,msg){if(S.user!==u){S.uniSys=null;S.uniApp=null;S.uniT=0;S.
  if(S.pending){go(u.consent[S.pending]?'dentro/'+S.pending:'consentimiento');return}
  const n=S.next||'universo';S.next=null;go(n)}
 
+// persona que entra de verdad (Google o huella): se busca o se crea y se completa con los datos de la base de datos
+function conCuenta(d,google){let u=USERS.find(x=>x.email===d.email);
+ if(u){if(google)u.google=true;u.foto=u.foto||d.foto}else u=nuevoUsuario({email:d.email,google:!!google,nombre:d.nombre,foto:d.foto});
+ Object.assign(u,{sbId:d.id,apellidos:d.apellidos,telefono:d.telefono});if(d.configurado){u.onb=true;u.paso=5}return u}
+const HUELLA_ERR={cancelada:'Se ha cancelado la huella.',passkey_disabled:'La entrada con huella todavía no está activada.',
+ webauthn_credential_not_found:'Esta huella no está registrada en Quantiverso. Entra con Google y añádela en Mi cuenta, Seguridad.',
+ webauthn_credential_exists:'Esta huella ya está registrada en tu cuenta.',too_many_passkeys:'Ya tienes el máximo de huellas registradas.'};
+const huellaErr=c=>HUELLA_ERR[c]||'No se ha podido usar la huella. Inténtalo de nuevo.';
 function vEntrar(){
  S.reg=S.rec=S.enlace=null;const app=S.pending&&aById(S.pending),dest=S.next&&S.next.startsWith('app/')&&aById(S.next.split('/')[1]);
  pantalla('Entrar en Quantiverso',`${app||dest?`<p>Para ver <strong>${esc((app||dest).n)}</strong> entra con tu cuenta Quantiverso.</p>`:'<p class="mut">Una sola cuenta para todas las apps del universo.</p>'}
@@ -832,8 +855,11 @@ function vEntrar(){
  <p><button type="submit" class="prim">Entrar</button></p></form>
  <p style="text-align:center"><a href="#recuperar" id="olvido">¿Has olvidado la contraseña?</a></p>
  <p class="sep mut">o</p><p><button type="button" id="google" class="ancho prim">Continuar con Google</button></p>
+ ${window.QAUTH&&QAUTH.huella.disponible?'<p><button type="button" id="huella" class="ancho">Entrar con huella</button></p>':''}
  <p class="pie">¿No tienes cuenta? <a href="#registro" id="alta">Regístrate</a></p>`);
  document.getElementById('google').onclick=()=>conGoogle();
+ const hb=document.getElementById('huella');if(hb)hb.onclick=async()=>{hb.disabled=true;const r=await QAUTH.huella.entrar(!!S.mantener);hb.disabled=false;
+  if(r.error)return errEn(huellaErr(r.error));entrarCon(conCuenta(r.datos))};
  document.getElementById('mantener').onchange=e=>{S.mantener=e.target.checked};
  document.getElementById('f').onsubmit=e=>{e.preventDefault();const em=val('email').trim().toLowerCase(),pw=val('pass');
   if(!emailOk(em))return errEn('Escribe un email válido.');if(!pw)return errEn('Escribe tu contraseña.');
@@ -961,7 +987,7 @@ function vCuenta(sub){
   <ul class="list menu"><li><a href="#cuenta/perfil">Editar perfil</a></li><li><a href="#cuenta/seguridad">Seguridad <span class="mut">· segundo paso ${u.dosfa?(u.dfaMetodo==='sms'?'por SMS':'activado'):'desactivado'}</span></a></li>
   <li><a href="#cuenta/apps">Apps conectadas <span class="mut">· ${apps.length}</span></a></li><li><a href="#cuenta/privacidad">Privacidad</a></li><li><a href="#cuenta/borrar">Borrar cuenta</a></li></ul>
   <p class="salir"><button id="out">Cerrar sesión</button></p>`;
-  document.getElementById('out').onclick=()=>{if(window.QAUTH)QAUTH.salir();S.user=null;S.next=null;S.flash={t:'Sesión cerrada.'};go('entrar')};
+  document.getElementById('out').onclick=()=>{if(window.QAUTH)QAUTH.salir();S.user=null;S.next=null;S.huellas=undefined;S.flash={t:'Sesión cerrada.'};go('entrar')};
  }else if(sub==='perfil'){
   view.innerHTML=`${volver}<h1>Editar perfil</h1>${flash()}<p id="prev">${avatarHTML(u,'grande')}</p><input id="foto" type="file" accept="image/*" class="sr" tabindex="-1">
   <div class="row"><button type="button" id="elegir">${u.foto?'Cambiar foto':'Poner foto'}</button>${u.foto?'<button type="button" id="quitar">Quitar foto</button>':''}</div>
@@ -979,6 +1005,9 @@ function vCuenta(sub){
  }else if(sub==='seguridad'){
   view.innerHTML=`${volver}<h1>Seguridad</h1>${flash()}<section class="card"><h2>Contraseña</h2>${u.pass?`<form id="fp"><input type="email" autocomplete="username" value="${esc(u.email)}" hidden><p><label for="p0">Contraseña actual</label><br><input id="p0" type="password" autocomplete="current-password"></p><p><label for="p1">Nueva contraseña</label><br><input id="p1" type="password" autocomplete="new-password"></p><button>Cambiar contraseña</button></form>`:`<p>Entras con Google. Si quieres, añade una contraseña para entrar también con tu email.</p><form id="fp"><input type="email" autocomplete="username" value="${esc(u.email)}" hidden><p><label for="p1">Contraseña</label><br><input id="p1" type="password" autocomplete="new-password"></p><button>Añadir contraseña</button></form>`}</section>
   <section class="card"><h2>Google</h2><p>${u.google?'Vinculado: puedes entrar con «Continuar con Google».':'No vinculado. Se vincula solo la primera vez que entras con Google usando este email.'}</p></section>
+  ${u.sbId&&window.QAUTH&&QAUTH.huella.disponible?`<section class="card"><h2>Huella</h2>${S.huellas===undefined?'<p class="mut">Cargando tus huellas…</p>':S.huellas===null?'<p class="mut">No se han podido cargar tus huellas.</p>'
+   :S.huellas.length?`<ul class="list">${S.huellas.map(h=>`<li class="row" style="justify-content:space-between"><span>${esc(h.friendly_name||'Huella')}<br><span class="mut">Añadida el ${new Date(h.created_at).toLocaleDateString('es-ES')}</span></span><button data-quita="${esc(h.id)}">Quitar</button></li>`).join('')}</ul>`:''}
+   <p><button id="h-add" class="prim">Añadir huella</button></p></section>`:''}
   <section class="card"><h2>Segundo paso al entrar</h2><p><label class="row"><input type="checkbox" id="dfa" ${u.dosfa||S.dfaConfig?'checked':''}> Pedir un código además de la contraseña</label></p>
   ${u.dosfa?`<p class="mut">${u.dfaMetodo==='sms'?`Por SMS al ${esc(ocultaTel(u.telefono))}`:'Con tu app de autenticación'}</p>`:''}
   ${S.dfaConfig&&!u.dosfa?`<fieldset class="metodo"><legend>¿Cómo quieres recibir el código?</legend>
@@ -990,6 +1019,12 @@ function vCuenta(sub){
   document.getElementById('fp').onsubmit=e=>{e.preventDefault();const b=val('p1');if(u.pass&&val('p0')!==u.pass)S.flash={t:'La contraseña actual no es correcta.',err:true};else if(validaPass(b))S.flash={t:validaPass(b),err:true};else{u.pass=b;S.flash={t:'Contraseña guardada.'}}render()};
   document.getElementById('dfa').onchange=e=>{if(e.target.checked){S.dfaConfig=true;S.dfaMet=S.dfaMet||'app';render();return}S.dfaConfig=false;u.dosfa=false;S.flash={t:'Segundo paso desactivado.'};render()};
   view.querySelectorAll('input[name=met]').forEach(r=>r.onchange=()=>{S.dfaMet=r.value;render()});
+  if(u.sbId&&window.QAUTH&&QAUTH.huella.disponible){
+   if(S.huellas===undefined&&!S.huellasPide){S.huellasPide=true;QAUTH.huella.lista().then(l=>{S.huellas=l;S.huellasPide=false;if(location.hash==='#cuenta/seguridad')render()})}
+   const ha=document.getElementById('h-add');if(ha)ha.onclick=async()=>{ha.disabled=true;const r=await QAUTH.huella.registrar();
+    if(r.error)S.flash={t:huellaErr(r.error),err:true};else{S.flash={t:'Huella añadida. Ya puedes entrar con ella.'};S.huellas=undefined}render()};
+   view.querySelectorAll('[data-quita]').forEach(b=>b.onclick=async()=>{if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Confirmar';return}
+    b.disabled=true;const ok=await QAUTH.huella.quita(b.dataset.quita);S.flash=ok?{t:'Huella quitada.'}:{t:'No se ha podido quitar. Inténtalo de nuevo.',err:true};S.huellas=undefined;render()})}
   const re=document.getElementById('reenviar');if(re)re.onclick=()=>{S.flash={t:`Código reenviado al ${ocultaTel(u.telefono)}.`};render()};
   const fd=document.getElementById('fd');if(fd)fd.onsubmit=e=>{e.preventDefault();const sms=S.dfaMet==='sms';if(!/^\d{6}$/.test(val('cod').trim()))return errEn(sms?'Escribe las 6 cifras del SMS.':'Escribe las 6 cifras que te muestra la app.');
    u.dosfa=true;u.dfaMetodo=sms?'sms':'app';S.dfaConfig=false;S.flash={t:sms?'Segundo paso activado por SMS.':'Segundo paso activado.'};render()};
@@ -1050,8 +1085,7 @@ if(window.QAUTH)QAUTH.poblacion.then(n=>{if(n==null)return;POBLACION=n;if(introD
 if(window.QAUTH&&(QAUTH.vuelve||QAUTH.guardada)){const fallo=()=>{if(!QAUTH.vuelve)return;S.flash={t:'No se pudo entrar con Google. Inténtalo de nuevo.',err:true};render()};
  if(QAUTH.error)fallo();
  else QAUTH.sesion.then(d=>{if(!d)return fallo();let u=USERS.find(x=>x.email===d.email);
-  if(u){u.google=true;u.foto=u.foto||d.foto}else u=nuevoUsuario({email:d.email,google:true,nombre:d.nombre,foto:d.foto});
-  Object.assign(u,{sbId:d.id,apellidos:d.apellidos,telefono:d.telefono});if(d.configurado){u.onb=true;u.paso=5}
+  u=conCuenta(d,true);
   if(QAUTH.destino)S.next=QAUTH.destino;
   if(introDone)entrarCon(u);else S.user=u},fallo)}
 }

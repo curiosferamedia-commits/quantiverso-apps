@@ -10,3 +10,10 @@ services:
     startCommand: node server/server.js
     healthCheckPath: /salud
     autoDeploy: true
+  - type: web
+    name: quantiverso-desarrollo
+    runtime: static
+    branch: claude/project-thread-ehm1e9
+    buildCommand: echo "sin build"
+    staticPublishPath: quantiverso
+    autoDeploy: true

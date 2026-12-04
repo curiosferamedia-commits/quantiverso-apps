@@ -1,6 +1,6 @@
 # Base de datos global de Quantiverso
 
-Un proyecto de Supabase por entorno, región UE. Desarrollo: `quantiverso-dev` (ref `depkqnjhubnennrydoqq`, Frankfurt), con las 4 migraciones aplicadas el 2026-12-04. Staging y producción, más adelante. Es la base de datos madre del ecosistema: cuentas (Identity Provider) y registro de apps. Cada app tiene su propia base y se conecta a esta con "Entrar con Quantiverso".
+Un proyecto de Supabase por entorno, región UE. Desarrollo: `quantiverso-dev` (ref `depkqnjhubnennrydoqq`, Frankfurt), con las 5 migraciones aplicadas el 2026-12-04. Staging y producción, más adelante. Es la base de datos madre del ecosistema: cuentas (Identity Provider) y registro de apps. Cada app tiene su propia base y se conecta a esta con "Entrar con Quantiverso".
 
 ## Migraciones
 
@@ -10,6 +10,7 @@ Un proyecto de Supabase por entorno, región UE. Desarrollo: `quantiverso-dev` (
 | `20261204122342_registro_apps` | Partículas, sistemas solares, apps, sus 5 valores, métricas públicas y vista `apps_publicas` |
 | `20261204122359_admin_alta_apps` | Perfil con nombre y foto de Google, rol `admin_quantiverso`, `registrar_app()` y catálogo de partículas |
 | `20261204122408_cerrar_crear_perfil` | Nadie puede llamar a `crear_perfil` por la API (solo el trigger) |
+| `20261204144924_perfil_ampliado` | Apellidos, teléfono y configuración inicial en el perfil; `poblacion()` con el número real de cuentas |
 
 RLS en todas las tablas. Pruebas: `supabase/tests/ejecutar.sh` (Postgres 16 local con un stub de Supabase); corren en el CI en cada PR que toque `supabase/`.
 

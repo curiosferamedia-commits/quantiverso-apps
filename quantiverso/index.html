@@ -318,6 +318,8 @@ input,select,.card,.msg,.el,.menu a,.uni-panel,.cell,.qr,.v-menu,nav.tabs a,nav.
 #res .card{font-size:14px;line-height:20px}
 #res .card>a{font-size:16px;line-height:24px}
 #res .card .mut{font-size:12px;line-height:16px}
+.salir{margin-top:32px}
+fieldset.metodo{border:0;padding:0;margin:0 0 12px}fieldset.metodo legend{padding:0;margin-bottom:8px}fieldset.metodo .row{margin:6px 0}
 </style>
 
 <header class="pad"><div class="wrap">
@@ -346,14 +348,17 @@ window.QAUTH=(()=>{
  else if(h.get('error')||q.get('error')){vuelta={error:h.get('error_description')||q.get('error_description')||h.get('error')||q.get('error')};limpia('entrar')}
  const sesion=vuelta&&!vuelta.error&&sb?sb.auth.setSession(vuelta).then(async({data,error})=>{
    if(error||!data.user)return null;
-   const {data:p}=await sb.from('perfiles').select('nombre,foto_url').eq('id',data.user.id).maybeSingle();
+   const {data:p}=await sb.from('perfiles').select('nombre,apellidos,telefono,foto_url,configurado_en').eq('id',data.user.id).maybeSingle();
    const m=data.user.user_metadata||{};
-   return {email:data.user.email,nombre:(p&&p.nombre)||m.full_name||m.name||data.user.email.split('@')[0],foto:(p&&p.foto_url)||m.avatar_url||null};
+   return {id:data.user.id,email:data.user.email,nombre:(p&&p.nombre)||m.full_name||m.name||data.user.email.split('@')[0],apellidos:(p&&p.apellidos)||'',telefono:(p&&p.telefono)||'',configurado:!!(p&&p.configurado_en),foto:(p&&p.foto_url)||m.avatar_url||null};
  }):Promise.resolve(null);
  return {
   sb,sesion,error:vuelta&&vuelta.error,vuelve:!!vuelta,destino,
   google(ir){if(!sb)return false;sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname+(ir?'?ir='+encodeURIComponent(ir):''),queryParams:{prompt:'select_account'}}});return true},
-  salir(){if(sb)sb.auth.signOut({scope:'local'}).catch(()=>{})}
+  salir(){if(sb)sb.auth.signOut({scope:'local'}).catch(()=>{})},
+  // guarda campos del perfil en la base de datos (solo si la persona entró de verdad)
+  async guardaPerfil(id,campos){if(!sb||!id)return true;const {error}=await sb.from('perfiles').update(campos).eq('id',id);return !error},
+  poblacion:sb?sb.rpc('poblacion').then(({data})=>typeof data==='number'?data:null,()=>null):Promise.resolve(null)
  };
 })();
 </script>
@@ -531,14 +536,15 @@ function planeta(a,x,y,r,uso,i){const c=pById(a.p).c,f=FORMAS[(hashId(a.sis)+i)%
 // 1. Tamaño del sistema o planeta: usuarios totales (cuentas activas e inactivas), de menos a más.
 // 2. Distancia a la Q en años luz: usuarios activos. 1 año luz = toda la población; 2000 años luz = de 1 a 10 usuarios.
 // 3. Brillo (en su color primario): usuarios activos.
-const POBLACION=64000;   // cuentas de Quantiverso (ejemplo)
+let POBLACION=0;   // cuentas reales de Quantiverso (función poblacion() de la base de datos)
+const ESCALA=()=>Math.max(POBLACION,1000);   // las escalas de distancia, brillo y tamaño necesitan una población mínima
 const LOG=Math.log10;
 const totApp=a=>a.tot||0,actApp=a=>a.mau||0;
 const totSis=s=>APPS.filter(a=>a.sis===s.id).reduce((n,a)=>n+totApp(a),0),actSis=s=>APPS.filter(a=>a.sis===s.id).reduce((n,a)=>n+actApp(a),0);
-const anosLuz=act=>act<=10?2000:Math.max(1,Math.pow(2000,1-LOG(act/10)/LOG(POBLACION/10)));
+const anosLuz=act=>act<=10?2000:Math.max(1,Math.pow(2000,1-LOG(act/10)/LOG(ESCALA()/10)));
 const fmtAL=al=>`${al<10?al.toLocaleString('es-ES',{maximumFractionDigits:1}):Math.round(al).toLocaleString('es-ES')} ${al===1?'año luz':'años luz'}`;
-const brillo=act=>act<=10?0:Math.min(1,LOG(act/10)/LOG(POBLACION/10));
-const tamano=(tot,min,max)=>min+(max-min)*Math.min(1,LOG(Math.max(tot,1))/LOG(POBLACION));
+const brillo=act=>act<=10?0:Math.min(1,LOG(act/10)/LOG(ESCALA()/10));
+const tamano=(tot,min,max)=>min+(max-min)*Math.min(1,LOG(Math.max(tot,1))/LOG(ESCALA()));
 const distancia=(al,r0,r1)=>r0+(r1-r0)*LOG(al)/LOG(2000);
 // planeta = icono de la app (de ejemplo hasta que cada app tenga el suyo, diseñado para funcionar como planeta)
 function iconoPlaneta(a,r,uso){const c=pById(a.p).c;
@@ -608,7 +614,7 @@ function vUniverso(){
  // cámara: centro (cx,cy) y escala k (unidades del mundo por píxel); se acerca suavemente al objetivo
  const objetivo=()=>{const W=W0(),H=H0(),ap=S.uniApp?aById(S.uniApp):null,fx=ap?sis.find(x=>x.s.id===ap.sis):S.uniSys?sis.find(x=>x.s.id===S.uniSys):null;
   const arriba=Math.min(230,H*.3),pie=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pie'))||0,abajo=(ap?Math.min(260,H*.36):70)+pie,hu=H-arriba-abajo,m=ap?Math.min(W-32,hu):Math.min(W-32,H-160);
-  let cx=0,cy=0,k=(sis.length?Math.max(...sis.map(x=>x.R))+SIS_R+8:RQ*3)*2/m;   // encuadra hasta el sistema más lejano
+  let cx=0,cy=0,k=Math.max(RQ*1.12,...sis.map(x=>x.R+SIS_R+8))*2/m;   // encuadra todo el conjunto (la Q y el sistema más lejano), centrado
   if(ap){const p=fx.apps.find(p=>p.a.id===ap.id);cx=fx.x+p.x;cy=fx.y+p.y;k=p.r*5/m}else if(fx){cx=fx.x;cy=fx.y;k=(SIS_R+6)*2/m}
   const o={cx,cy:ap?cy-((arriba-abajo)/2)*k:cy,k};return S.uniLibre||o};
  const kVista=()=>{const l=S.uniLibre;S.uniLibre=null;const o=objetivo();S.uniLibre=l;return o.k};
@@ -751,6 +757,9 @@ const FILTRADAS=['contraseña1','1234567890','password123','quantiverso1'];
 const GOOGLE=[{email:'ana@ejemplo.com',nombre:'Ana Martín'},{email:'nora@gmail.example',nombre:'Nora Vega'}];
 const emailOk=e=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
 const validaPass=pw=>pw.length<10?'La contraseña necesita al menos 10 caracteres.':FILTRADAS.includes(pw.toLowerCase())?'Esa contraseña aparece en filtraciones. Elige otra.':'';
+const telOk=t=>/^\+?[0-9 ]{6,20}$/.test(t)&&t.replace(/\D/g,'').length>=9;
+const ocultaTel=t=>'•••\u00a0'+String(t).replace(/\D/g,'').slice(-3);
+const nombreCompleto=u=>[u.nombre,u.apellidos].filter(Boolean).join(' ');
 const inicial=u=>esc(((u.nombre||u.email||'?').trim()[0]||'?').toUpperCase());
 const avatarHTML=(u,cls='')=>`<span class="avatar ${cls}" aria-hidden="true">${u.foto?`<img src="${esc(u.foto)}" alt="">`:inicial(u)}</span>`;
 function pantalla(t,body,o={}){
@@ -873,8 +882,8 @@ function vConfigurar(){
   pantalla(`Te damos la bienvenida${u.nombre?', '+esc(u.nombre.split(' ')[0]):''}`,`<p>Tu cuenta ya está creada. Vamos a dejarla a tu gusto en 4 pasos cortos.</p><p class="mut">Todo se puede cambiar después desde tu cuenta.</p><p><button id="sig" class="prim">Empezar</button></p>`);
   document.getElementById('sig').onclick=sig;
  }else if(u.paso===1){
-  pantalla('¿Cómo quieres que te llamemos?',`<p class="mut">Es el nombre que verán las apps a las que des permiso.</p><form id="f" novalidate><p><label for="nombre">Tu nombre</label><br><input id="nombre" autocomplete="name" maxlength="80" value="${esc(u.nombre)}"></p><div id="ferr" role="alert"></div><p><button class="prim">Continuar</button></p></form>`,{...o,atras});
-  document.getElementById('f').onsubmit=e=>{e.preventDefault();const n=val('nombre').trim();if(!n)return errEn('Escribe tu nombre.');u.nombre=n;sig()};
+  pantalla('¿Cómo quieres que te llamemos?',`<p class="mut">Es el nombre que verán las apps a las que des permiso.</p><form id="f" novalidate><p><label for="nombre">Nombre</label><br><input id="nombre" autocomplete="given-name" maxlength="80" value="${esc(u.nombre)}"></p><p><label for="apellidos">Apellidos</label><br><input id="apellidos" autocomplete="family-name" maxlength="120" value="${esc(u.apellidos||'')}"></p><div id="ferr" role="alert"></div><p><button class="prim">Continuar</button></p></form>`,{...o,atras});
+  document.getElementById('f').onsubmit=e=>{e.preventDefault();const n=val('nombre').trim(),ap=val('apellidos').trim();if(!n)return errEn('Escribe tu nombre.');u.nombre=n;u.apellidos=ap;sig()};
  }else if(u.paso===2){
   pantalla('¿Quieres poner una foto?',`<p class="mut">Se verá en el círculo de arriba a la derecha. Si no pones ninguna, usamos tu inicial.</p>
   <p style="text-align:center" id="prev">${avatarHTML(u,'grande')}</p><input id="foto" type="file" accept="image/*" class="sr" tabindex="-1">
@@ -894,9 +903,9 @@ function vConfigurar(){
   <div class="row dos"><button id="si">Sí, acepto</button><button id="no">No, gracias</button></div>`,o);
   document.getElementById('si').onclick=()=>{u.metricas=true;sig()};document.getElementById('no').onclick=()=>{u.metricas=false;sig()};
  }else{
-  pantalla(`Todo listo, ${esc(u.nombre.split(' ')[0])}`,`<p style="text-align:center">${avatarHTML(u,'grande')}</p><ul class="list card" id="resumen"><li>Nombre: ${esc(u.nombre)}</li><li>Foto: ${u.foto?'sí':'tu inicial'}</li><li>Segundo paso al entrar: ${u.dosfa?'activado':'no'}</li><li>Ayudas a mejorar: ${u.metricas?'sí':'no'}</li></ul>
+  pantalla(`Todo listo, ${esc(u.nombre.split(' ')[0])}`,`<p style="text-align:center">${avatarHTML(u,'grande')}</p><ul class="list card" id="resumen"><li>Nombre: ${esc(nombreCompleto(u))}</li><li>Foto: ${u.foto?'sí':'tu inicial'}</li><li>Segundo paso al entrar: ${u.dosfa?'activado':'no'}</li><li>Ayudas a mejorar: ${u.metricas?'sí':'no'}</li></ul>
   <p>Tu cuenta Quantiverso sirve para todas las apps del universo.</p><p><button id="fin" class="prim">Entrar al universo</button></p>`,{atras});
-  document.getElementById('fin').onclick=()=>{u.onb=true;if(!S.pending)S.next=null;entrarCon(u)};
+  document.getElementById('fin').onclick=()=>{u.onb=true;if(window.QAUTH)QAUTH.guardaPerfil(u.sbId,{nombre:u.nombre,apellidos:u.apellidos||null,configurado_en:new Date().toISOString()});if(!S.pending)S.next=null;entrarCon(u)};
  }
 }
 function fotoBind(u){const inp=document.getElementById('foto');
@@ -910,25 +919,42 @@ function vCuenta(sub){
  const u=S.user,apps=Object.keys(u.consent),volver='<p><a href="#cuenta">← Mi cuenta</a></p>';
  if(!sub){
   view.innerHTML=`<h1>Mi cuenta</h1>${flash()}
-  <div class="perfil">${avatarHTML(u,'grande')}<div><strong>${esc(u.nombre)}</strong><br><span class="mut">${esc(u.email)}</span></div></div>
-  <ul class="list menu"><li><a href="#cuenta/perfil">Editar perfil</a></li><li><a href="#cuenta/seguridad">Seguridad <span class="mut">· segundo paso ${u.dosfa?'activado':'desactivado'}</span></a></li>
+  <div class="perfil">${avatarHTML(u,'grande')}<div><strong>${esc(nombreCompleto(u))}</strong><br><span class="mut">${esc(u.email)}</span></div></div>
+  <ul class="list menu"><li><a href="#cuenta/perfil">Editar perfil</a></li><li><a href="#cuenta/seguridad">Seguridad <span class="mut">· segundo paso ${u.dosfa?(u.dfaMetodo==='sms'?'por SMS':'activado'):'desactivado'}</span></a></li>
   <li><a href="#cuenta/apps">Apps conectadas <span class="mut">· ${apps.length}</span></a></li><li><a href="#cuenta/privacidad">Privacidad</a></li><li><a href="#cuenta/borrar">Borrar cuenta</a></li></ul>
-  <p><button id="out">Cerrar sesión</button></p>`;
+  <p class="salir"><button id="out">Cerrar sesión</button></p>`;
   document.getElementById('out').onclick=()=>{if(window.QAUTH)QAUTH.salir();S.user=null;S.next=null;S.flash={t:'Sesión cerrada.'};go('entrar')};
  }else if(sub==='perfil'){
   view.innerHTML=`${volver}<h1>Editar perfil</h1>${flash()}<p id="prev">${avatarHTML(u,'grande')}</p><input id="foto" type="file" accept="image/*" class="sr" tabindex="-1">
   <div class="row"><button type="button" id="elegir">${u.foto?'Cambiar foto':'Poner foto'}</button>${u.foto?'<button type="button" id="quitar">Quitar foto</button>':''}</div>
-  <form id="fd"><p><label for="nm">Nombre</label><br><input id="nm" maxlength="80" value="${esc(u.nombre)}"></p><p>Email<br><span class="mut">${esc(u.email)}</span></p><button>Guardar</button></form>`;
+  <form id="fd" novalidate><p><label for="nm">Nombre</label><br><input id="nm" autocomplete="given-name" maxlength="80" value="${esc(u.nombre)}"></p>
+  <p><label for="ap">Apellidos</label><br><input id="ap" autocomplete="family-name" maxlength="120" value="${esc(u.apellidos||'')}"></p>
+  <p><label for="tel">Teléfono</label><br><input id="tel" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="+34 600 000 000" value="${esc(u.telefono||'')}"></p>
+  <p>Email<br><span class="mut">${esc(u.email)}</span></p><div id="ferr" role="alert"></div><button class="prim">Guardar</button></form>`;
   fotoBind(u);
-  document.getElementById('fd').onsubmit=e=>{e.preventDefault();const v=val('nm').trim();if(!v){S.flash={t:'El nombre no puede quedar vacío.',err:true}}else{u.nombre=v;S.flash={t:'Perfil guardado.'}}render()};
+  document.getElementById('fd').onsubmit=async e=>{e.preventDefault();const v=val('nm').trim(),ap=val('ap').trim(),tel=val('tel').trim().replace(/[\s-]+/g,' ');
+   if(!v)return errEn('El nombre no puede quedar vacío.');if(tel&&!telOk(tel))return errEn('Escribe el teléfono con su prefijo, por ejemplo +34 600 000 000.');
+   if(!tel&&u.dosfa&&u.dfaMetodo==='sms')return errEn('Tu segundo paso usa este teléfono. Cámbialo a la app de autenticación antes de quitarlo.');
+   const ok=window.QAUTH?await QAUTH.guardaPerfil(u.sbId,{nombre:v,apellidos:ap||null,telefono:tel||null}):true;
+   if(!ok)return errEn('No se ha podido guardar. Inténtalo de nuevo.');
+   Object.assign(u,{nombre:v,apellidos:ap,telefono:tel});S.flash={t:'Perfil guardado.'};render()};
  }else if(sub==='seguridad'){
   view.innerHTML=`${volver}<h1>Seguridad</h1>${flash()}<section class="card"><h2>Contraseña</h2>${u.pass?`<form id="fp"><input type="email" autocomplete="username" value="${esc(u.email)}" hidden><p><label for="p0">Contraseña actual</label><br><input id="p0" type="password" autocomplete="current-password"></p><p><label for="p1">Nueva contraseña</label><br><input id="p1" type="password" autocomplete="new-password"></p><button>Cambiar contraseña</button></form>`:`<p>Entras con Google. Si quieres, añade una contraseña para entrar también con tu email.</p><form id="fp"><input type="email" autocomplete="username" value="${esc(u.email)}" hidden><p><label for="p1">Contraseña</label><br><input id="p1" type="password" autocomplete="new-password"></p><button>Añadir contraseña</button></form>`}</section>
   <section class="card"><h2>Google</h2><p>${u.google?'Vinculado: puedes entrar con «Continuar con Google».':'No vinculado. Se vincula solo la primera vez que entras con Google usando este email.'}</p></section>
-  <section class="card"><h2>Segundo paso al entrar</h2><p><label class="row"><input type="checkbox" id="dfa" ${u.dosfa||S.dfaConfig?'checked':''}> Pedir un código de mi app de autenticación</label></p>
-  ${S.dfaConfig&&!u.dosfa?`<div class="dfa-config">${bloque2FA(u)}<form id="fd" novalidate><p><label for="cod">Código</label><br><input id="cod" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></p><div id="ferr" role="alert"></div><p><button class="prim">Activar</button></p></form></div>`:''}</section>`;
+  <section class="card"><h2>Segundo paso al entrar</h2><p><label class="row"><input type="checkbox" id="dfa" ${u.dosfa||S.dfaConfig?'checked':''}> Pedir un código además de la contraseña</label></p>
+  ${u.dosfa?`<p class="mut">${u.dfaMetodo==='sms'?`Por SMS al ${esc(ocultaTel(u.telefono))}`:'Con tu app de autenticación'}</p>`:''}
+  ${S.dfaConfig&&!u.dosfa?`<fieldset class="metodo"><legend>¿Cómo quieres recibir el código?</legend>
+   <label class="row"><input type="radio" name="met" value="app" ${S.dfaMet!=='sms'?'checked':''}> App de autenticación</label>
+   <label class="row"><input type="radio" name="met" value="sms" ${S.dfaMet==='sms'?'checked':''}> SMS a mi teléfono</label></fieldset>
+   ${S.dfaMet==='sms'?(u.telefono?`<div class="dfa-config"><p>Te hemos enviado un código por SMS al <strong>${esc(ocultaTel(u.telefono))}</strong>.</p><form id="fd" novalidate><p><label for="cod">Código</label><br><input id="cod" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></p><div id="ferr" role="alert"></div><p><button class="prim">Activar</button></p></form><p><button type="button" id="reenviar">Reenviar SMS</button></p></div>`
+    :`<p>Primero añade tu teléfono en tu perfil.</p><p><a href="#cuenta/perfil">Añadir teléfono</a></p>`)
+   :`<div class="dfa-config">${bloque2FA(u)}<form id="fd" novalidate><p><label for="cod">Código</label><br><input id="cod" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></p><div id="ferr" role="alert"></div><p><button class="prim">Activar</button></p></form></div>`}`:''}</section>`;
   document.getElementById('fp').onsubmit=e=>{e.preventDefault();const b=val('p1');if(u.pass&&val('p0')!==u.pass)S.flash={t:'La contraseña actual no es correcta.',err:true};else if(validaPass(b))S.flash={t:validaPass(b),err:true};else{u.pass=b;S.flash={t:'Contraseña guardada.'}}render()};
-  document.getElementById('dfa').onchange=e=>{if(e.target.checked){S.dfaConfig=true;render();return}S.dfaConfig=false;u.dosfa=false;S.flash={t:'Segundo paso desactivado.'};render()};
-  const fd=document.getElementById('fd');if(fd)fd.onsubmit=e=>{e.preventDefault();if(!/^\d{6}$/.test(val('cod').trim()))return errEn('Escribe las 6 cifras que te muestra la app.');u.dosfa=true;S.dfaConfig=false;S.flash={t:'Segundo paso activado.'};render()};
+  document.getElementById('dfa').onchange=e=>{if(e.target.checked){S.dfaConfig=true;S.dfaMet=S.dfaMet||'app';render();return}S.dfaConfig=false;u.dosfa=false;S.flash={t:'Segundo paso desactivado.'};render()};
+  view.querySelectorAll('input[name=met]').forEach(r=>r.onchange=()=>{S.dfaMet=r.value;render()});
+  const re=document.getElementById('reenviar');if(re)re.onclick=()=>{S.flash={t:`Código reenviado al ${ocultaTel(u.telefono)}.`};render()};
+  const fd=document.getElementById('fd');if(fd)fd.onsubmit=e=>{e.preventDefault();const sms=S.dfaMet==='sms';if(!/^\d{6}$/.test(val('cod').trim()))return errEn(sms?'Escribe las 6 cifras del SMS.':'Escribe las 6 cifras que te muestra la app.');
+   u.dosfa=true;u.dfaMetodo=sms?'sms':'app';S.dfaConfig=false;S.flash={t:sms?'Segundo paso activado por SMS.':'Segundo paso activado.'};render()};
  }else if(sub==='apps'){
   view.innerHTML=`${volver}<h1>Apps conectadas</h1>${flash()}${apps.length?`<ul class="list">${apps.map(id=>{const a=aById(id),c=u.consent[id];return `<li class="card row" style="justify-content:space-between"><span><a href="#app/${id}">${esc(a.n)}</a><br><span class="mut">Comparte ${['nombre','email'].filter(k=>c[k]).join(' y ')||'ningún dato'} desde ${esc(c.fecha)}</span></span><button data-rev="${id}">Retirar acceso</button></li>`}).join('')}</ul>`:'<p class="mut">Ninguna app usa tu cuenta todavía. Explora el <a href="#universo">universo</a>.</p>'}`;
   view.querySelectorAll('[data-rev]').forEach(b=>b.onclick=()=>{const a=aById(b.dataset.rev);if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent=`Confirmar: ${a.n} dejará de recibir tus datos`;return}delete u.consent[a.id];S.flash={t:`${a.n} ya no tiene acceso. Su sesión se cerrará la próxima vez que la abras.`};render()});
@@ -981,11 +1007,13 @@ function render(){setTimeout(altoPie);
  view.focus({preventScroll:true});
 }
 window.addEventListener('hashchange',render);render();
+if(window.QAUTH)QAUTH.poblacion.then(n=>{if(n==null)return;POBLACION=n;if(introDone&&(location.hash.slice(1)||'universo')==='universo')render()});
 // Vuelta de Google: cuando Supabase confirma la sesión, se entra con esa persona y se va a donde iba
 if(window.QAUTH&&QAUTH.vuelve){const fallo=()=>{S.flash={t:'No se pudo entrar con Google. Inténtalo de nuevo.',err:true};render()};
  if(QAUTH.error)fallo();
  else QAUTH.sesion.then(d=>{if(!d)return fallo();let u=USERS.find(x=>x.email===d.email);
   if(u){u.google=true;u.foto=u.foto||d.foto}else u=nuevoUsuario({email:d.email,google:true,nombre:d.nombre,foto:d.foto});
+  Object.assign(u,{sbId:d.id,apellidos:d.apellidos,telefono:d.telefono});if(d.configurado){u.onb=true;u.paso=5}
   if(QAUTH.destino)S.next=QAUTH.destino;entrarCon(u)},fallo)}
 }
 </script>

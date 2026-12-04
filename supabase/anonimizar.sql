@@ -2,7 +2,7 @@
 -- Los IDs nunca se cambian: una persona es la misma en todos los entornos y en las apps de staging.
 -- Datos personales por tabla:
 --   auth.users: email, teléfono, metadatos (nombre, foto de Google), identidades de Google
---   public.perfiles: nombre, foto_url
+--   public.perfiles: nombre, apellidos, telefono, foto_url
 --   public.borrados_cuenta: ultimo_error (puede contener datos de la app)
 begin;
 
@@ -21,6 +21,8 @@ delete from auth.mfa_factors;
 
 update public.perfiles set
   nombre = 'Persona ' || left(id::text, 4),
+  apellidos = null,
+  telefono = null,
   foto_url = null;
 
 update public.borrados_cuenta set ultimo_error = null;

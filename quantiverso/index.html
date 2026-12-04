@@ -445,7 +445,7 @@ function vIntro(){
  const Q=[];for(let k=0;k<QICO.p.length;k+=4){const x=QICO.p[k]/1000,y=QICO.p[k+1]/1000,a=Math.atan2(x,-y);
   Q.push({x,y,r:QICO.p[k+2]/1000,c:QICO.c[QICO.p[k+3]],ang:(a+6.283)%6.283+Math.random()*.25,f:Math.random()*6.283,s:.6+Math.random()*.8,t0:0,ox:0,oy:0})}
  Q.sort((a,b)=>a.ang-b.ang);
- const LLEGA=450,COMPRIME=1000,ESPERA=150;   // ms: vuelo de cada partícula, compresión y pausa con la Q completa
+ const LLEGA=450,COMPRIME=1000;   // ms: vuelo de cada partícula y compresión
  // Carga real, sin relleno: el porcentaje es el de las tareas terminadas y el texto dice cuál sigue en marcha.
  // Si una falla (o tarda más de 10 s) se dice tal cual y se sigue; nada se da por cargado sin haberlo cargado.
  const conTope=p=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no('tiempo'),10000))]);
@@ -486,9 +486,9 @@ function vIntro(){
   // 1. formación: se hacen visibles tantas partículas como diga el porcentaje
   avanza(now);const meta=Math.round(Q.length*forma());
   while(visibles<meta){const p=Q[visibles],a=Math.random()*6.283;visibles++;p.t0=now;p.ox=CX+Math.cos(a)*D*.6;p.oy=CY+Math.sin(a)*D*.6}
-  const llegadas=visibles===Q.length&&now-Q[Q.length-1].t0>LLEGA;
-  if(llegadas&&!completa)completa=now;
-  if(completa&&fin&&!comprime&&now-completa>ESPERA&&now-fin>pausa())comprime=now;
+  // la compresión empieza en cuanto la Q termina de encogerse (sin esperar a que aterricen las últimas partículas)
+  if(v>=1&&!completa)completa=now;
+  if(completa&&fin&&!comprime&&now-fin>pausa())comprime=now;
   // 2. compresión: en 1 s toda la Q se junta en un círculo muy pequeño
   // mientras se forma, la Q se encoge hasta la mitad a velocidad constante (solo las partículas aceleran);
   // cuando termina de encogerse empieza la compresión final, a velocidad constante, hasta un círculo diminuto
